@@ -155,7 +155,7 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
     # logger.debug(f"{ids = }")
 
     if ids is None:
-        return None  # No tags in image
+        return []  # No tags in image
 
     if len(ids) % N_TAGS != 0:
         logger.warning("Not enough IDs")
@@ -164,9 +164,14 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
     # ids[i] <=> tag_shapes[i]
     tag_shapes = [Polygon.from_array(tag[0]) for tag in tags]
     # ids[i] <=> ordered_tag_shapes[i]
-    ordered_tag_shapes_and_indicies: list[tuple[Polygon, list[int]]] = [
-        ordered_rectangle(tag_shape, tag_shape.points[0]) for tag_shape in tag_shapes
-    ]
+    try:
+        ordered_tag_shapes_and_indicies: list[tuple[Polygon, list[int]]] = [
+            ordered_rectangle(tag_shape, tag_shape.points[0])
+            for tag_shape in tag_shapes
+        ]
+    except AssertionError:
+        logger.warning("Tag shape incorrect")
+        return False
 
     ordered_tag_shapes: list[Polygon] = [
         shape for shape, indicies in ordered_tag_shapes_and_indicies

@@ -24,8 +24,16 @@ def update_polygon(canvas: Proxy, graphical_id: int, polygon: Polygon):
     canvas.tell.coords(graphical_id, points)
 
 
-def create_image(canvas: Proxy, image: ImageTk) -> int:
-    return canvas.ask.set_image(image)
+def create_image(main_thread: Proxy, image: ImageTk) -> int:
+    return main_thread.ask.set_image(image)
+
+
+def update_image(main_thread: Proxy, image: ImageTk, image_id: int):
+    main_thread.tell.update_image(image, image_id)
+
+
+def remove_image(main_thread: Proxy, image_id: int):
+    main_thread.tell.remove_image(image_id)
 
 
 # combine the 2 below into 1 function for ease of use
@@ -38,4 +46,4 @@ def create_slide(canvas: Proxy, slide: Slide) -> int:
 
 
 def update_slide(main_thread: Proxy, slide: Slide, id: int):
-    return main_thread.ask.update_slide(slide, id)
+    main_thread.tell.update_slide(slide, id)

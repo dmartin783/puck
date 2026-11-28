@@ -26,7 +26,7 @@ class PresView:
         )
         self.canvas.image = slide.slide_content_tk
 
-        logger.info(f"{img_id = }")
+        # logger.info(f"{img_id = }")
         return img_id
 
     def update_slide(self, slide: Slide, id: int) -> int:
@@ -35,6 +35,8 @@ class PresView:
         return id
 
     def set_image(self, image: ImageTk) -> int:
+        # should place the image in an "intelligent place", perhaps downscaling the slide
+        #   TODO :: let canvas.pack() figure it out for me and pray that it works.
         id = self.canvas.create_image(
             0,
             0,
@@ -43,3 +45,10 @@ class PresView:
         )
         self.canvas.image = image
         return id
+
+    def update_iamge(self, image: ImageTk, id: int):
+        self.canvas.itemconfig(id, image=image)
+        self.canvas.image = image
+
+    def remove_image(self, id: int):
+        self.canvas.delete(id)
