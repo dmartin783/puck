@@ -1,6 +1,7 @@
 import json
 import logging
 import time
+from typing import Any
 
 import chorus
 import cv2 as cv
@@ -9,6 +10,7 @@ from cv2.typing import MatLike
 from numpy.typing import NDArray
 from PIL import Image, ImageTk
 from PIL.ExifTags import TAGS
+from rectpack import PackingMode, newPacker
 
 from puck.camera_processor import transform_shape
 from puck.geometry import Point, Polygon, ordered_rectangle
@@ -19,6 +21,7 @@ from ...spatial.api import (
     create_polygon,
     create_slide,
     remove_image,
+    remove_slide,
     update_image,
     update_polygon,
     update_slide,
@@ -33,6 +36,21 @@ logger = logging.getLogger(__name__)
 # https://github.com/secnot/rectpack/tree/master
 
 
+def get_packer():
+    bins = [
+        (500, 1080 + 500, 0),  # TOP
+        (500, 1080 + 500, 1),  # BOTTOM
+        (1920 + 500, 500, 2),  # LEFT
+        (1920 + 500, 500, 3),  # RIGHT
+    ]
+
+    packer = newPacker(PackingMode.Online)
+    for b in bins:
+        packer.add_bin(*b)
+
+    return packer
+
+
 def show_images(
     tags_to_tkinter: dict[int, int],  # tag id to tkinter image object id
     frame: MatLike,
@@ -43,6 +61,7 @@ def show_images(
     returns dictionary mapping image ids (i.e. index in all images) to tkinter object ids as found on the last run
             this dictionary should be passed in for the next run.
     """
+
     logger.info("Detecting Images")
     img_tags = detect_active_area_tags(
         frame, awful_overload_function_boolean=True
@@ -58,7 +77,7 @@ def show_images(
             remove_image(main_thread, tkinter_id)
 
         logger.info("No Images, Removed all")
-        return {}
+        return {}  # removed image
 
     # if there are images that should be displayed this loop
     # There are images that I should show
@@ -126,12 +145,18 @@ def show_images(
     ]  # these are the images i need to show
     logger.info(f"{active_images = }")
 
+    just_added_ids = {}
     # if there are images to add.
-    if len(active_images) > 0:
-        ...
-        # then we need to place them on the presentation
-        # we need to figure out where they belong
-        # we should also new start doing % based sizes
+    # if len(active_images) > 0:
+    #     # then we need to place them on the presentation
+    #     # we need to figure out where they belong
+    #     # we should also new start doing % based sizes
+    #     # we only need to reset the packer if the image doesnt fit
+    #     for id, img in zip(to_add, images_2_rotated):
+    #         x, y = img.size
+    #         ret = packer.add_rect(x, y, id)
+    #         logger.info(ret)
+    #         # TODO :: Flash surface red if false
 
     just_added_ids = {
         img_id: create_image(main_thread, image)
@@ -158,6 +183,8 @@ def run(spatial: chorus.Proxy, main_thread):
 
     # spawn thread to handle processing auxilliary image display
     # images_id = chorus.spawn(images.images_main, chorus.me())
+
+    packer = newPacker(PackingMode.Online)
 
     pres_slide_img_id = None
     active_id = None
@@ -232,57 +259,6 @@ def run(spatial: chorus.Proxy, main_thread):
             active_image_ids, frame, registered_image_paths, main_thread
         )
 
-        #         img_tags = detect_active_area_tags(frame, awful_overload_function_boolean=True)
-        #         logger.info(type(img_tags))
-        #         assert type(img_tags) == list
-        #         logger.info(img_tags)
-        #         # TODO :: refactor this to allow showing multiple different images
-        #         if len(img_tags) != 0:
-        #             img_ids = [v[0] for v in img_tags]
-        #             images_2 = [Image.open(registered_image_paths[id]) for id in img_ids]
-        #             images_2_exif = [image.getexif() for image in images_2]
-        #             logger.info(f"{list(images_2_exif[0].items()) = }")
-        #             # -- TAGS[274] == Orientation
-        #             # for k, v in images_2_exif[0].items():
-        #             #    logger.info(f"{TAGS[k] = } {k}")
-        #             angle = 0
-        #             match images_2_exif[0][274]:
-        #                 case 1:
-        #                     ...  # No rotation
-        #                 case 2:
-        #                     ...  # Horizontal flip TODO :: Implement
-        #                 case 3:
-        #                     angle = 180
-        #                 case 4:
-        #                     angle = 180  # Horizontal flip TODO :: Implement
-        #                 case 5:
-        #                     angle = 270
-        #                 case 6:
-        #                     angle = 270  # Horizontal flip TODO :: Implement
-        #                 case 7:
-        #                     angle = 90
-        #                 case 8:
-        #                     angle = 90  # Horizontal flip TODO :: Implement
-        #
-        #             images_2_rotated = [
-        #                 image.rotate(angle) for image, exif in zip(images_2, images_2_exif)
-        #             ]
-        #
-        #             for img in images_2_rotated:
-        #                 img.thumbnail((1920, 1080))
-        #             active_images = [ImageTk.PhotoImage(img) for img in images_2_rotated]
-        #             logger.info(active_images)
-        #             if active_image_id is None:
-        #                 active_image_id = create_image(main_thread, active_images[0])
-        #             else:
-        #                 update_image(main_thread, active_images[0], active_image_id)
-        #         elif active_image_id is not None:
-        #             # -- There was an image, and now there are no images, should clear current image
-        #             remove_image(main_thread, active_image_id)
-        #             active_image_id = None
-        #         else:
-        #             ...  # -- There was never an image
-        #
         logger.info("Drawing Slide")
 
         for slide in slides:
@@ -291,8 +267,16 @@ def run(spatial: chorus.Proxy, main_thread):
                 if pres_slide_img_id is None:
                     pres_slide_img_id = create_slide(main_thread, slide)
                 else:
-                    ret = update_slide(main_thread, slide, pres_slide_img_id)
-                    logger.info(f"{ret = }")
+                    update_slide(main_thread, slide, pres_slide_img_id)
+
+        if (
+            # If all slides are outisde of the active area
+            all(not slide.area_camera.is_in(active_slide_area) for slide in slides)
+            # And there is a slide being shown
+            and pres_slide_img_id is not None
+        ):
+            remove_slide(main_thread, pres_slide_img_id)
+            pres_slide_img_id = None
 
         # for slide in slides:
         #     assert slide.slide_content is not None

@@ -19,30 +19,35 @@ class PresView:
         assert slide.slide_content is not None
         logger.info(f"{slide.slide_content_tk = }")
         img_id = self.canvas.create_image(
-            0,
-            0,
+            500,
+            500,
             anchor=tk.NW,
             image=slide.slide_content_tk,
         )
-        self.canvas.image = slide.slide_content_tk
+        self.canvas.slide = slide.slide_content_tk
 
         # logger.info(f"{img_id = }")
         return img_id
 
     def update_slide(self, slide: Slide, id: int) -> int:
         self.canvas.itemconfig(id, image=slide.slide_content_tk)
-        self.canvas.image = slide.slide_content_tk
+        self.canvas.slide = slide.slide_content_tk
         return id
+
+    def remove_slide(self, id: int):
+        self.canvas.delete(id)
 
     def set_image(self, image: ImageTk) -> int:
         # should place the image in an "intelligent place", perhaps downscaling the slide
-        #   TODO :: let canvas.pack() figure it out for me and pray that it works.
         id = self.canvas.create_image(
             0,
             0,
             anchor=tk.NW,
             image=image,
         )
+        # when i set an image, i should downsize the slide, meaning i need the slide id.
+        # maybe have to do this a level up.
+        # have to do this a level up.
         self.canvas.image = image
         return id
 

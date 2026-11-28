@@ -47,3 +47,7 @@ def create_slide(canvas: Proxy, slide: Slide) -> int:
 
 def update_slide(main_thread: Proxy, slide: Slide, id: int):
     main_thread.tell.update_slide(slide, id)
+
+
+def remove_slide(main_thread: Proxy, id: int):
+    main_thread.tell.remove_slide(id)
