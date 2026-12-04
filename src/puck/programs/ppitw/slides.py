@@ -1,33 +1,21 @@
 import json
 import logging
-import time
-from typing import Any
 
 import chorus
-import cv2 as cv
-import numpy as np
 from cv2.typing import MatLike
-from numpy.typing import NDArray
 from PIL import Image, ImageTk
-from PIL.ExifTags import TAGS
 from rectpack import PackingMode, newPacker
 
-from puck.camera_processor import transform_shape
-from puck.geometry import Point, Polygon, ordered_rectangle
+from puck.geometry import Polygon
 
 from ...spatial.api import (
-    corners,
     create_image,
     create_polygon,
     create_slide,
     remove_image,
     remove_slide,
-    update_image,
-    update_polygon,
     update_slide,
 )
-from . import images
-from .slide import Slide
 from .slide_detection import detect_active_area_tags, get_slides
 
 logger = logging.getLogger(__name__)
@@ -36,27 +24,12 @@ logger = logging.getLogger(__name__)
 # https://github.com/secnot/rectpack/tree/master
 
 
-def get_packer():
-    bins = [
-        (500, 1080 + 500, 0),  # TOP
-        (500, 1080 + 500, 1),  # BOTTOM
-        (1920 + 500, 500, 2),  # LEFT
-        (1920 + 500, 500, 3),  # RIGHT
-    ]
-
-    packer = newPacker(PackingMode.Online)
-    for b in bins:
-        packer.add_bin(*b)
-
-    return packer
-
-
 def show_images(
-    tags_to_tkinter: dict[int, int],  # tag id to tkinter image object id
+    tags_to_tkinter: dict[int, tuple[int, int]],  # tag id to tkinter image object id
     frame: MatLike,
     registered_image_paths: list[str],
     main_thread: chorus.Proxy,
-) -> dict[int, int]:
+) -> dict[int, tuple[int, int]]:
     """
     returns dictionary mapping image ids (i.e. index in all images) to tkinter object ids as found on the last run
             this dictionary should be passed in for the next run.
@@ -73,8 +46,8 @@ def show_images(
     # TODO :: Maybe some shenanagins if to_add is empty
     if len(img_tags) == 0:
         # i shouldnt show any iamges; delete all active_image_ids
-        for tkinter_id in tags_to_tkinter.values():
-            remove_image(main_thread, tkinter_id)
+        for tkinter_id, canvas in tags_to_tkinter.values():
+            remove_image(main_thread, tkinter_id, canvas)
 
         logger.info("No Images, Removed all")
         return {}  # removed image
@@ -86,14 +59,15 @@ def show_images(
     to_add = [
         img_id for img_id in img_ids if img_id not in tags_to_tkinter
     ]  # if an image was shown last time, and should still be shown, do nothing with it (i.e. do not schedule it to be added)
+    logger.info(f"{tags_to_tkinter = }")
     to_remove = [
-        tkinter_id
-        for img_id, tkinter_id in tags_to_tkinter.items()
+        (tkinter_id, canvas)
+        for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
         if img_id not in img_ids
     ]  # if an image was shown last time, and should not be now, get its tkinter_id to remove later
     to_keep = {
-        img_id: tkinter_id
-        for img_id, tkinter_id in tags_to_tkinter.items()
+        img_id: (tkinter_id, canvas)
+        for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
         if img_id in img_ids
     }  # which images am I keeping, will be used later to return all active images
 
@@ -158,15 +132,21 @@ def show_images(
     #         logger.info(ret)
     #         # TODO :: Flash surface red if false
 
-    just_added_ids = {
-        img_id: create_image(main_thread, image)
-        for image, img_id in zip(active_images, to_add)
-    }  # create mapping from image id to tkinter id for new images
+    for id, image in zip(to_add, active_images):
+        ret = create_image(main_thread, image)
+        logger.info(f"create_image {ret = }")
+        just_added_ids[id] = ret
+    # just_added_ids: dict[int, tuple[int, int]] = {
+    #     img_id: create_image(main_thread, image)
+    #     for image, img_id in zip(active_images, to_add)
+    # }  # create mapping from image id to tkinter id for new images
+
+    logger.info(f"INSIDE {just_added_ids = }")
 
     all_active = {**just_added_ids, **to_keep}
 
-    for tkinter_id in to_remove:
-        remove_image(main_thread, tkinter_id)
+    for tkinter_id, canvas in to_remove:
+        remove_image(main_thread, tkinter_id, canvas)
 
     return all_active
 
@@ -186,7 +166,7 @@ def run(spatial: chorus.Proxy, main_thread):
 
     packer = newPacker(PackingMode.Online)
 
-    pres_slide_img_id = None
+    pres_slide_img_id: tuple[int, int] | None = None
     active_id = None
 
     height = main_thread.ask.winfo_reqheight()
@@ -223,7 +203,7 @@ def run(spatial: chorus.Proxy, main_thread):
         registered_image_paths = json.load(f)
         assert type(registered_image_paths) == list
 
-    active_image_ids: dict[int, int] = {}
+    active_image_ids: dict[int, tuple[int, int]] = {}
 
     # Handle messages
     while True:
@@ -238,6 +218,8 @@ def run(spatial: chorus.Proxy, main_thread):
         frame = main_thread.ask.get_frame()
         # chorus.send(images_id, frame)
 
+        logger.info("GOT FRAME")
+
         if frame is None:
             continue
 
@@ -245,9 +227,10 @@ def run(spatial: chorus.Proxy, main_thread):
 
         if slides == False:
             logger.warning("Error in get_slides")
-            continue
+            slides = []
 
         assert type(slides) == list
+
         if len(slides) == 0:
             logger.info("no slides")
 
@@ -255,9 +238,11 @@ def run(spatial: chorus.Proxy, main_thread):
 
         logger.info(f"{active_image_ids = }")
 
-        active_image_ids = show_images(
+        active_image_ids: dict[int, tuple[int, int]] = show_images(
             active_image_ids, frame, registered_image_paths, main_thread
         )
+
+        logger.info(f"outer {active_image_ids = }")
 
         logger.info("Drawing Slide")
 
@@ -266,16 +251,23 @@ def run(spatial: chorus.Proxy, main_thread):
                 logger.info(f"Showing new slide {slide.id}")
                 if pres_slide_img_id is None:
                     pres_slide_img_id = create_slide(main_thread, slide)
+                    logger.info(f"{pres_slide_img_id = } !!!!!!!!!!!!!")
                 else:
-                    update_slide(main_thread, slide, pres_slide_img_id)
+                    update_slide(
+                        main_thread, slide, pres_slide_img_id[0], pres_slide_img_id[1]
+                    )
 
         if (
             # If all slides are outisde of the active area
-            all(not slide.area_camera.is_in(active_slide_area) for slide in slides)
+            (
+                all(not slide.area_camera.is_in(active_slide_area) for slide in slides)
+                or len(slides) == 0
+            )
             # And there is a slide being shown
             and pres_slide_img_id is not None
         ):
-            remove_slide(main_thread, pres_slide_img_id)
+            logger.info("removing slide")
+            remove_slide(main_thread, *pres_slide_img_id)
             pres_slide_img_id = None
 
         # for slide in slides:

@@ -156,7 +156,7 @@ def start_puck(
     encoding_to_actor_id: dict[str, chorus.ActorID] = {}
     canvas = canvas_setup(base)
     print(chorus.me())
-    pres_view = PresView(canvas_setup(pres_topLevel))
+    pres_view = PresView(pres_topLevel)
     frame_getter = FrameGetter()
 
     logger.info(f"{pres_view = }")

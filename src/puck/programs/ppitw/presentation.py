@@ -1,6 +1,6 @@
 import logging
 import tkinter as tk
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from tkinter import Canvas
 
 from PIL import ImageTk
@@ -12,34 +12,80 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class PresView:
-    canvas: Canvas
+    window: tk.Toplevel
+    canvases: list[Canvas | None] = field(
+        default_factory=lambda: [None, None, None, None]
+    )
 
-    def set_slide(self, slide: Slide) -> int:
+    def _create_canvas(self, height: int, width: int) -> int:
+        # INFO :: idx 0 is top left,
+        #             1 is top right,
+        #             2 is bottom left,
+        #             3 is bottom right
+        first_empty = -1
+        for i, slot in enumerate(self.canvases):
+            if slot == None:
+                first_empty = i
+                break
+
+        if first_empty == -1:
+            raise RuntimeError("Handle meeee!!!")
+
+        assert self.canvases[first_empty] == None
+
+        self.canvases[first_empty] = Canvas(
+            self.window, height=height, width=width, background="black"
+        )
+
+        # TODO :: theres some "fun" here with dynamically adjusting column/row span
+        #   to nicely fit in different shapes.
+
+        assert self.canvases[first_empty] is not None
+        self.canvases[first_empty].grid(row=first_empty // 2, column=first_empty % 2)  # type: ignore
+        return first_empty
+
+    def set_slide(self, slide: Slide) -> tuple[int, int]:
+        assert slide.slide_content_tk is not None
+        idx = self._create_canvas(
+            slide.slide_content_tk.height(),
+            slide.slide_content_tk.width(),
+        )
+        assert self.canvases[idx] is not None
         logger.info("called set_slide")
-        assert slide.slide_content is not None
         logger.info(f"{slide.slide_content_tk = }")
-        img_id = self.canvas.create_image(
-            500,
-            500,
+        img_id = self.canvases[idx].create_image(  # type: ignore
+            0,
+            0,
             anchor=tk.NW,
             image=slide.slide_content_tk,
         )
-        self.canvas.slide = slide.slide_content_tk
+        self.canvases[idx].slide = slide.slide_content_tk  # type: ignore
 
-        # logger.info(f"{img_id = }")
-        return img_id
+        logger.info(f"{idx = }")
 
-    def update_slide(self, slide: Slide, id: int) -> int:
-        self.canvas.itemconfig(id, image=slide.slide_content_tk)
-        self.canvas.slide = slide.slide_content_tk
-        return id
+        return img_id, idx
 
-    def remove_slide(self, id: int):
-        self.canvas.delete(id)
+    def update_slide(self, slide: Slide, id: int, idx: int):
+        assert self.canvases[idx] is not None
+        logger.info(f"{self.canvases = }")
+        self.canvases[idx].itemconfig(id, image=slide.slide_content_tk)  # type: ignore
+        self.canvases[idx].slide = slide.slide_content_tk  # type: ignore
 
-    def set_image(self, image: ImageTk) -> int:
+    def remove_slide(self, id: int, idx: int):
+        assert self.canvases[idx] is not None
+        self.canvases[idx].delete(id)  # type: ignore
+        self.canvases[idx] = None
+
+    def set_image(self, image: ImageTk) -> tuple[int, int]:
+        # TODO :: When we add a new slide, we want to find the first empty slot
+        #   create a new canvas in it, and do the regular image display shtuff
+
         # should place the image in an "intelligent place", perhaps downscaling the slide
-        id = self.canvas.create_image(
+
+        idx = self._create_canvas(image.width(), image.height())
+
+        assert self.canvases[idx] is not None
+        id = self.canvases[idx].create_image(  # type: ignore
             0,
             0,
             anchor=tk.NW,
@@ -48,12 +94,13 @@ class PresView:
         # when i set an image, i should downsize the slide, meaning i need the slide id.
         # maybe have to do this a level up.
         # have to do this a level up.
-        self.canvas.image = image
-        return id
+        self.canvases[0].image = image
+        return id, idx
 
-    def update_iamge(self, image: ImageTk, id: int):
-        self.canvas.itemconfig(id, image=image)
-        self.canvas.image = image
+    def update_iamge(self, image: ImageTk, id: int, idx: int):
+        self.canvases[idx].itemconfig(id, image=image)  # type: ignore
+        self.canvases[idx].image = image
 
-    def remove_image(self, id: int):
-        self.canvas.delete(id)
+    def remove_image(self, id: int, idx: int):
+        self.canvases[idx].delete(id)  # type: ignore
+        self.canvases[idx] = None
