@@ -123,7 +123,7 @@ def update(
         update,
         cam,
         canvas,
-        pres_view,  # TODO :: HACKY
+        pres_view,
         frame_getter,
         homography_matrix,
         spatial_model,
@@ -172,7 +172,7 @@ def start_puck(
         update,
         cam,
         canvas,
-        pres_view,  # TODO :: HACKY
+        pres_view,
         frame_getter,
         homography_matrix,
         spatial_model,
