@@ -9,6 +9,12 @@ from puck.programs.ppitw.slide import Slide
 
 logger = logging.getLogger(__name__)
 
+# TODO :: when we add a slide or an image or anything really, we might have to go and
+#   update the sizes of all other camvases
+#   There is however, a chance that thiis isnt the case and we can just detect if theres more than one element
+#   before we add them and scale accordingly
+#   Let's try that.
+
 
 @dataclass
 class PresView:
@@ -17,7 +23,7 @@ class PresView:
         default_factory=lambda: [None, None, None, None]
     )
 
-    def _create_canvas(self, height: int, width: int) -> int:
+    def _create_canvas(self, width: int, height: int) -> int:
         # INFO :: idx 0 is top left,
         #             1 is top right,
         #             2 is bottom left,
@@ -44,11 +50,15 @@ class PresView:
         self.canvases[first_empty].grid(row=first_empty // 2, column=first_empty % 2)  # type: ignore
         return first_empty
 
+    def _update_canvas(self, idx: int, width: int, height: int):
+        assert self.canvases[idx] is not None
+        self.canvases[idx].config(width=width, height=height)  # type: ignore
+
     def set_slide(self, slide: Slide) -> tuple[int, int]:
         assert slide.slide_content_tk is not None
         idx = self._create_canvas(
-            slide.slide_content_tk.height(),
             slide.slide_content_tk.width(),
+            slide.slide_content_tk.height(),
         )
         assert self.canvases[idx] is not None
         logger.info("called set_slide")
@@ -77,11 +87,9 @@ class PresView:
         self.canvases[idx] = None
 
     def set_image(self, image: ImageTk) -> tuple[int, int]:
-        # TODO :: When we add a new slide, we want to find the first empty slot
-        #   create a new canvas in it, and do the regular image display shtuff
-
         # should place the image in an "intelligent place", perhaps downscaling the slide
 
+        logger.info(f"{image.width() = }, {image.height() = }")
         idx = self._create_canvas(image.width(), image.height())
 
         assert self.canvases[idx] is not None
@@ -94,7 +102,7 @@ class PresView:
         # when i set an image, i should downsize the slide, meaning i need the slide id.
         # maybe have to do this a level up.
         # have to do this a level up.
-        self.canvases[0].image = image
+        self.canvases[idx].image = image
         return id, idx
 
     def update_iamge(self, image: ImageTk, id: int, idx: int):

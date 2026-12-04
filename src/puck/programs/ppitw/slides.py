@@ -56,6 +56,11 @@ def show_images(
     # There are images that I should show
     img_ids = [v[0] for v in img_tags]  # get the tag id
 
+    if len(tags_to_tkinter) > 1:
+        scale_old = False
+    else:
+        scale_old = True
+
     to_add = [
         img_id for img_id in img_ids if img_id not in tags_to_tkinter
     ]  # if an image was shown last time, and should still be shown, do nothing with it (i.e. do not schedule it to be added)
@@ -71,9 +76,20 @@ def show_images(
         if img_id in img_ids
     }  # which images am I keeping, will be used later to return all active images
 
+    # TODO :: Figure out how to peoperly scale and update old images,
+    #   might require adding an image to the dictionary,
+    #   might require reloading old images, and somehow keeping old canvas/tkid associated
+    #       maybe seperate image loading and rotating and so on from scaling logic.
+    #       probably do that
+
     logger.info(f"{to_add = }")
     logger.info(f"{to_keep = }")
     logger.info(f"{to_remove = }")
+
+    if len(to_add) + len(to_keep) == 1:
+        scale = 1
+    else:
+        scale = 2
 
     images_2 = [
         Image.open(registered_image_paths[id]) for id in to_add
@@ -112,7 +128,7 @@ def show_images(
     ]
 
     for img in images_2_rotated:
-        img.thumbnail((1080, 1080))
+        img.thumbnail((1080 // scale, 1080 // scale))
 
     active_images = [
         ImageTk.PhotoImage(img) for img in images_2_rotated
