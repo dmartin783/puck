@@ -20,8 +20,15 @@ button_attach_img = tk.Button(
 )
 button_attach_img.grid(column=1, row=0)
 
+button_delete_imgs = tk.Button(
+    root,
+    text="Reset images",
+    command=lambda: linkImgs.confirmReset(root),
+)
+button_delete_imgs.grid(column=0, row=1)
+
 button_quit = tk.Button(root, text="Quit", command=root.destroy)
-button_quit.grid(column=0, row=1)
+button_quit.grid(column=1, row=1)
 
 
 root.mainloop()

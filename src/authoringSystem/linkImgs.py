@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import tkinter as tk
 
 from PIL import Image
@@ -11,6 +12,37 @@ THUMB_SIZE = tuple(s * 2 for s in TAG_SIZE)
 assert len(THUMB_SIZE) == 2
 
 LINKED_IMGS_PATH = "data/linked_images.json"
+
+
+def confirmReset(root: tk.Tk):
+    window = tk.Toplevel(root)
+
+    label_confirm = tk.Label(
+        window,
+        text="Are you sure?\nThis action will delete all images, remove all links to images, and you will have to relink all images you wish to add.",
+    )
+    label_confirm.grid(column=0, row=0, columnspan=2)
+
+    button_confirm = tk.Button(
+        window, text="Confirm", command=lambda: resetImgs(window)
+    )
+    button_confirm.grid(column=0, row=1)
+
+    button_go_back = tk.Button(window, text="Go Back", command=window.destroy)
+    button_go_back.grid(column=1, row=1)
+
+
+def resetImgs(window: tk.Toplevel):
+    with open(LINKED_IMGS_PATH, "w") as f:
+        json.dump([""], f)
+
+    if os.path.exists("data/images"):
+        shutil.rmtree("data/images")
+
+    if os.path.exists("src/authoringSystem/out/imgsLinked"):
+        shutil.rmtree("src/authoringSystem/out/imgsLinked")
+
+    window.destroy()
 
 
 def linkImgs(root: tk.Tk):
@@ -30,7 +62,10 @@ def linkImgs(root: tk.Tk):
         text="Register Image",
         command=lambda: registerImage(window, image_path_entry, curr_imgs),
     )
-    submit_button.grid(column=0, row=1, columnspan=2)
+    submit_button.grid(column=0, row=1)
+
+    button_go_back = tk.Button(window, text="Go Back", command=window.destroy)
+    button_go_back.grid(column=1, row=1)
 
 
 def registerImage(window: tk.Toplevel, path_entry: tk.Entry, curr_imgs: list[str]):
@@ -40,8 +75,6 @@ def registerImage(window: tk.Toplevel, path_entry: tk.Entry, curr_imgs: list[str
     if not os.path.isfile(path):
         raise ValueError(f"No file at {path}")
         # TODO :: Handle this properly
-
-    # INFO :: if here, we have a valid path, might not be an img tho
 
     try:
         img = Image.open(path)
@@ -85,8 +118,13 @@ def registerImage(window: tk.Toplevel, path_entry: tk.Entry, curr_imgs: list[str
     a4.paste(
         thumb, (TAG_SIZE[0], 842 - THUMB_SIZE[1])
     )  # paste thumbnail a tags width from the top left
-    img.save(f"./data/images/{img_id}.jpg", exif=img.info.get("exif"))
+    if (exif := img.info.get("exif")) is None:
+        exif = b""
+    img.save(f"./data/images/{img_id}.jpg", exif=exif)
     curr_imgs.append(f"data/images/{img_id}.jpg")
     with open(LINKED_IMGS_PATH, "w") as f:
-        f.write(json.dumps(curr_imgs))
+        json.dump(curr_imgs, f)
     a4.save(f"./src/authoringSystem/out/imgsLinked/{img_id}.pdf", "PDF")
+
+    sucess_label = tk.Label(window, text="Successfully registered new image")
+    sucess_label.grid(column=0, row=2, columnspan=2)
