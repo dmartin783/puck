@@ -29,6 +29,7 @@ def show_images(
     tags_to_tkinter: dict[int, tuple[int, int]],
     frame: MatLike,
     registered_image_paths: list[str],
+    dimentions: tuple[int, int],  # Dimentions of pres_view
     main_thread: chorus.Proxy,
 ) -> dict[int, tuple[int, int]]:
     """
@@ -162,7 +163,7 @@ def show_images(
         for image, (angle, flip) in zip(images_2, images_2_angles)
     ]
     for img in images_2_rotated:
-        img.thumbnail((1080 // scale, 1080 // scale))
+        img.thumbnail((dimentions[0] // scale, dimentions[1] // scale))
 
     active_images = [
         ImageTk.PhotoImage(img) for img in images_2_rotated
@@ -217,8 +218,12 @@ def run(spatial: chorus.Proxy, main_thread):
     pres_slide_img_id: tuple[int, int] | None = None
     active_id = None
 
-    height = main_thread.ask.winfo_reqheight()
-    width = main_thread.ask.winfo_reqwidth()
+    # TODO :: Should be dimentions of pres_view
+    #         In reality these are probably the same.
+
+    # Dimentions of authoring canvas
+    HEIGHT = main_thread.ask.winfo_reqheight()
+    WIDTH = main_thread.ask.winfo_reqwidth()
 
     # active_slide_area, _indicies = ordered_rectangle(
     #     Polygon(
@@ -287,7 +292,11 @@ def run(spatial: chorus.Proxy, main_thread):
         logger.info(f"{active_image_ids = }")
 
         active_image_ids: dict[int, tuple[int, int]] = show_images(
-            active_image_ids, frame, registered_image_paths, main_thread
+            active_image_ids,
+            frame,
+            registered_image_paths,
+            (WIDTH, HEIGHT),
+            main_thread,
         )
 
         logger.info(f"outer {active_image_ids = }")
@@ -300,7 +309,7 @@ def run(spatial: chorus.Proxy, main_thread):
                     assert slide.slide_content is not None
                     w, h, _d = slide.slide_content.shape
                     aspect_ratio = w / h
-                    new_width = width // 2
+                    new_width = WIDTH // 2
                     new_height = int(new_width * aspect_ratio)
                     slide.slide_content = cv.resize(
                         slide.slide_content, (new_width, new_height)
