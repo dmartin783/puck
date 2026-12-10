@@ -110,5 +110,6 @@ class PresView:
         self.canvases[idx].image = image
 
     def remove_image(self, id: int, idx: int):
+        self.canvases[idx].grid_forget()
         self.canvases[idx].delete(id)  # type: ignore
         self.canvases[idx] = None

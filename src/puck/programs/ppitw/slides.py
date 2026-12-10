@@ -2,9 +2,9 @@ import json
 import logging
 
 import chorus
+import cv2 as cv
 from cv2.typing import MatLike
-from PIL import Image, ImageTk
-from rectpack import PackingMode, newPacker
+from PIL import Image, ImageOps, ImageTk
 
 from puck.geometry import Polygon
 
@@ -25,7 +25,8 @@ logger = logging.getLogger(__name__)
 
 
 def show_images(
-    tags_to_tkinter: dict[int, tuple[int, int]],  # tag id to tkinter image object id
+    # tag id to tkinter image object id and canvas index on pres screen
+    tags_to_tkinter: dict[int, tuple[int, int]],
     frame: MatLike,
     registered_image_paths: list[str],
     main_thread: chorus.Proxy,
@@ -56,11 +57,6 @@ def show_images(
     # There are images that I should show
     img_ids = [v[0] for v in img_tags]  # get the tag id
 
-    if len(tags_to_tkinter) > 1:
-        scale_old = False
-    else:
-        scale_old = True
-
     to_add = [
         img_id for img_id in img_ids if img_id not in tags_to_tkinter
     ]  # if an image was shown last time, and should still be shown, do nothing with it (i.e. do not schedule it to be added)
@@ -75,6 +71,35 @@ def show_images(
         for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
         if img_id in img_ids
     }  # which images am I keeping, will be used later to return all active images
+
+    # TODO :: if an image has been added, its tkid will be not None
+    #         if an image has been scaled down, there will be more than one image
+    #         if an image that was scaled should now be scaled up (back to original size)
+    #           then to_add + to_keep == 1
+    #         the easy route here is to just add all ids to to_add if
+    #           len(tags_to_tkinter) == 1
+    #           and
+    #           len(to_add) >= 1
+    #         or if
+    #           len(to_keep) + len(to_add) == 1
+    #           and
+    #           len(tags_to_tkinter) > 1
+
+    # WARN :: This is a fair amount of overhead
+    #         Probably doesn't matter in practice as the amount of images being reset at once is 1(?)
+    #         When there is 1 image already, and 1+ are being added, reset the 1 image.
+    #         When there are 2+ images already, and we remove so there is only 1, reset the 1 image remaining.
+    #         Its fine.
+
+    # If we will have more than 1 image after this fn executes
+    scale_down = len(tags_to_tkinter) == 1 and len(to_add) >= 1
+    # If we will have exactly 1 image after this fn executes
+    scale_up = len(tags_to_tkinter) > 1 and len(to_keep) + len(to_add) == 1
+
+    if scale_down or scale_up:
+        for img_id, (tk_id, canvas_idx) in tags_to_tkinter.items():
+            remove_image(main_thread, tk_id, canvas_idx)
+            to_add.append(img_id)
 
     # TODO :: Figure out how to peoperly scale and update old images,
     #   might require adding an image to the dictionary,
@@ -103,30 +128,39 @@ def show_images(
     images_2_angles = []
     for exif in images_2_exif:
         angle = 0
+        flip = False
         match exif[274]:
             case 1:
                 ...  # No rotation
             case 2:
                 ...  # Horizontal flip TODO :: Implement
+                flip = True
             case 3:
                 angle = 180
             case 4:
                 angle = 180  # Horizontal flip TODO :: Implement
+                flip = True
             case 5:
                 angle = 270
             case 6:
                 angle = 270  # Horizontal flip TODO :: Implement
+                flip = True
             case 7:
                 angle = 90
             case 8:
                 angle = 90  # Horizontal flip TODO :: Implement
+                flip = True
 
-        images_2_angles.append(angle)
+        images_2_angles.append((angle, flip))
 
     images_2_rotated = [
-        image.rotate(angle, expand=1) for image, angle in zip(images_2, images_2_angles)
+        (
+            ImageOps.mirror(image.rotate(angle, expand=1))
+            if flip
+            else image.rotate(angle, expand=1)
+        )
+        for image, (angle, flip) in zip(images_2, images_2_angles)
     ]
-
     for img in images_2_rotated:
         img.thumbnail((1080 // scale, 1080 // scale))
 
@@ -179,8 +213,6 @@ def run(spatial: chorus.Proxy, main_thread):
 
     # spawn thread to handle processing auxilliary image display
     # images_id = chorus.spawn(images.images_main, chorus.me())
-
-    packer = newPacker(PackingMode.Online)
 
     pres_slide_img_id: tuple[int, int] | None = None
     active_id = None
@@ -264,6 +296,17 @@ def run(spatial: chorus.Proxy, main_thread):
 
         for slide in slides:
             if slide.area_camera.is_in(active_slide_area):
+                if len(active_image_ids) > 0 and not slide.is_small:
+                    assert slide.slide_content is not None
+                    w, h, _d = slide.slide_content.shape
+                    aspect_ratio = w / h
+                    new_width = width // 2
+                    new_height = int(new_width * aspect_ratio)
+                    slide.slide_content = cv.resize(
+                        slide.slide_content, (new_width, new_height)
+                    )
+                    slide.is_small = True
+
                 logger.info(f"Showing new slide {slide.id}")
                 if pres_slide_img_id is None:
                     pres_slide_img_id = create_slide(main_thread, slide)

@@ -28,12 +28,12 @@ def create_image(main_thread: Proxy, image: ImageTk) -> tuple[int, int]:
     return main_thread.ask.set_image(image)
 
 
-def update_image(main_thread: Proxy, image: ImageTk, image_id: int):
-    main_thread.tell.update_image(image, image_id)
+def update_image(main_thread: Proxy, image: ImageTk, tk_id: int):
+    main_thread.tell.update_image(image, tk_id)
 
 
-def remove_image(main_thread: Proxy, image_id: int, idx: int):
-    main_thread.tell.remove_image(image_id)
+def remove_image(main_thread: Proxy, tk_id: int, idx: int):
+    main_thread.tell.remove_image(tk_id, idx)
 
 
 # combine the 2 below into 1 function for ease of use
