@@ -52,7 +52,9 @@ def average_pt(tag: Polygon) -> Point:
 
 
 # TODO :: Temporary, remove when calibration works
-def detect_active_area_tags(frame: NDArray | None) -> Polygon | bool:
+def detect_active_area_tags(
+    frame: NDArray | None, awful_overload_function_boolean: bool = False
+) -> Polygon | bool | list[tuple[int, Point]]:
     """Determines what slides are within a frame of video.
 
     Currently we are just looking for one slide at a time.
@@ -82,7 +84,16 @@ def detect_active_area_tags(frame: NDArray | None) -> Polygon | bool:
 
     cv.imwrite("ActiveArea.jpg", sketch)
 
-    if ids is None or len(ids) % 4 != 0:
+    if not awful_overload_function_boolean:
+        id_tags = [[id, tag] for id, tag in zip(ids, tags) if id == 0]
+    else:
+        id_tags = [[id, tag] for id, tag in zip(ids, tags) if id != 0]
+
+    logger.info(f"{id_tags}")
+    ids = [v[0] for v in id_tags]
+    tags = [v[1] for v in id_tags]
+
+    if (ids is None or len(ids) % 4 != 0) and not awful_overload_function_boolean:
         logger.warning("Not enough IDs")
         return False
 
@@ -100,7 +111,7 @@ def detect_active_area_tags(frame: NDArray | None) -> Polygon | bool:
     # TODO :: something about ids being included in `ordered_tag_shapes`
     #         use to differentiate slides.
 
-    if len(tags) % 4 != 0:
+    if len(tags) % 4 != 0 and not awful_overload_function_boolean:
         logger.warning("Not enough tags")
         return False
 
@@ -108,6 +119,9 @@ def detect_active_area_tags(frame: NDArray | None) -> Polygon | bool:
 
     for id, shape in zip(ids, ordered_tag_shapes):
         tags_pos.append((id, average_pt(shape)))
+
+    if awful_overload_function_boolean:
+        return tags_pos
 
     active_area = Polygon([point for id, point in tags_pos])
     logger.info(f"{active_area = }")
@@ -140,16 +154,24 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
     )  # tags an Nx4 array where N is the number of tags
     # logger.debug(f"{ids = }")
 
-    if ids is None or len(ids) % N_TAGS != 0:
+    if ids is None:
+        return []  # No tags in image
+
+    if len(ids) % N_TAGS != 0:
         logger.warning("Not enough IDs")
         return False
 
     # ids[i] <=> tag_shapes[i]
     tag_shapes = [Polygon.from_array(tag[0]) for tag in tags]
     # ids[i] <=> ordered_tag_shapes[i]
-    ordered_tag_shapes_and_indicies: list[tuple[Polygon, list[int]]] = [
-        ordered_rectangle(tag_shape, tag_shape.points[0]) for tag_shape in tag_shapes
-    ]
+    try:
+        ordered_tag_shapes_and_indicies: list[tuple[Polygon, list[int]]] = [
+            ordered_rectangle(tag_shape, tag_shape.points[0])
+            for tag_shape in tag_shapes
+        ]
+    except AssertionError:
+        logger.warning("Tag shape incorrect")
+        return False
 
     ordered_tag_shapes: list[Polygon] = [
         shape for shape, indicies in ordered_tag_shapes_and_indicies
@@ -354,6 +376,9 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
 
 def get_slides(frame: MatLike) -> list[Slide] | bool:
     slides = detect_slide_tags(frame)
+    if slides is None:
+        return []
+
     if slides == False:
         return False
 

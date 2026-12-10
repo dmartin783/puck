@@ -15,7 +15,11 @@ class Slide:
     """
 
     def __init__(
-        self, id: int, area_camera: Polygon, slide_content: MatLike | None = None
+        self,
+        id: int,
+        area_camera: Polygon,
+        slide_content: MatLike | None = None,
+        is_small: bool = False,
     ):
         # tags: Sequence[MatLike]  # Both tags that make up the slide corners
         # ids: MatLike  # Corrosponding ids
@@ -24,6 +28,7 @@ class Slide:
         self.area_camera: Polygon = area_camera  # slide area in camera space
         self._slide_content: MatLike | None = slide_content  # slide content image
         self.slide_content_tk: ImageTk | None = None
+        self.is_small = is_small
 
     def __repr__(self) -> str:
         return f"{self.__class__.__name__}(id: {self.id}, area_camera: {self.area_camera}, has_content: {self._slide_content is not None})"
