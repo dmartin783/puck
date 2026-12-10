@@ -18,6 +18,13 @@ N_TAGS = 3
 
 __all__ = ["get_slides"]
 
+# TODO ::
+# Overlay slide is definied by the regular slide tags, with a 1 in the top left.
+# - Rework slide detection to also reject 1 tags as invalid corners.
+# - Rework authoring system to do the same.
+# - Could also use an image tag...
+# - Switch images to use standard41hwhatever
+
 
 def transform_point(point: Point, homography_matrix: NDArray) -> Point:
     """Transforms point from a detected point to a point in projection space."""
