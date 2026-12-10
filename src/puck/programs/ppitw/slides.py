@@ -287,6 +287,14 @@ def run(spatial: chorus.Proxy, main_thread):
         if len(slides) == 0:
             logger.info("no slides")
 
+        # We now for sure have a list of slides that exist.
+        annotation_slide = None
+        for slide in slides:
+            if slide.id == 1:
+                annotation_slide = slide
+
+        slides = [slide for slide in slides if slide.id != 1]
+
         logger.info(slides)
 
         logger.info(f"{active_image_ids = }")

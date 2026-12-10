@@ -18,8 +18,7 @@ N_TAGS = 3
 
 __all__ = ["get_slides"]
 
-# TODO ::
-# Overlay slide is definied by the regular slide tags, with a 1 in the top left.
+# TODO :: Overlay slide is definied by the regular slide tags, with a 1 in the top left.
 # - Rework slide detection to also reject 1 tags as invalid corners.
 # - Rework authoring system to do the same.
 # - Could also use an image tag...
@@ -62,6 +61,7 @@ def average_pt(tag: Polygon) -> Point:
 def detect_active_area_tags(
     frame: NDArray | None, awful_overload_function_boolean: bool = False
 ) -> Polygon | bool | list[tuple[int, Point]]:
+    # WARN :: This fn will never return tag id 1.
     """Determines what slides are within a frame of video.
 
     Currently we are just looking for one slide at a time.
@@ -94,6 +94,7 @@ def detect_active_area_tags(
     if not awful_overload_function_boolean:
         id_tags = [[id, tag] for id, tag in zip(ids, tags) if id == 0]
     else:
+        # INFO :: Reserve 0 and 1 for active slide and annoptations resepctively
         id_tags = [[id, tag] for id, tag in zip(ids, tags) if id != 0]
 
     logger.info(f"{id_tags}")
@@ -153,13 +154,12 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
         logger.debug(f"{frame = }")
         return False
 
-    april_tag_detector = cv.aruco.ArucoDetector(dictionary=SLIDE_TAGS)
+    slide_tag_detector = cv.aruco.ArucoDetector(dictionary=SLIDE_TAGS)
     cv.cvtColor(frame, cv.COLOR_RGB2GRAY)
 
-    tags, ids, _ = april_tag_detector.detectMarkers(
+    tags, ids, _ = slide_tag_detector.detectMarkers(
         frame,
     )  # tags an Nx4 array where N is the number of tags
-    # logger.debug(f"{ids = }")
 
     if ids is None:
         return []  # No tags in image
