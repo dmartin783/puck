@@ -1,19 +1,13 @@
 import logging
 import tkinter as tk
 from dataclasses import dataclass, field
-from tkinter import Canvas, PhotoImage
+from tkinter import Canvas
 
 from PIL import Image, ImageTk
 
 from puck.programs.ppitw.slide import Slide
 
 logger = logging.getLogger(__name__)
-
-# TODO :: when we add a slide or an image or anything really, we might have to go and
-#   update the sizes of all other camvases
-#   There is however, a chance that thiis isnt the case and we can just detect if theres more than one element
-#   before we add them and scale accordingly
-#   Let's try that.
 
 
 @dataclass
@@ -89,10 +83,6 @@ class PresView:
         self.canvases[idx] = None
 
     def set_image(self, image: Image.Image, scale: float) -> tuple[int, int]:
-        # If we use  PIL image here, we can save it, and save some headache maybe?
-        # pass in scale allows us to save fullsize image, and let tk img be the scaled.
-        # can always access full image.
-
         logger.info(f"{image.width = }, {image.height = }\n\n\n\n\n")
         scaled = self.scale_image(image, scale)
         idx = self._create_canvas(scaled.width, scaled.height)
@@ -104,9 +94,6 @@ class PresView:
             anchor=tk.NW,
             image=tkimg,
         )
-        # when i set an image, i should downsize the slide, meaning i need the slide id.
-        # maybe have to do this a level up.
-        # have to do this a level up.
         self.canvases[idx].image = image
         self.canvases[idx].tkimg = tkimg
         return id, idx
@@ -127,7 +114,7 @@ class PresView:
         self.canvases[idx] = None
 
     def scale_image(self, image: Image.Image, scale: float) -> Image.Image:
-        # INFO :: If scale is 1, we are scaling up from 0.5
+        # INFO :: If scale is 2, we are scaling up from 0.5
         #   Should just use original image
         if scale == 2:
             return image
