@@ -250,9 +250,13 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
 
         p3 = p2 + alpha
 
-        ordered_area, _new_points_order = ordered_rectangle(
-            Polygon([p0, p1, p2, p3]), p0
-        )
+        try:
+            ordered_area, _new_points_order = ordered_rectangle(
+                Polygon([p0, p1, p2, p3]), p0
+            )
+        except Exception as e:
+            logger.info(f"{[p0, p1, p2, p3] = }")
+            raise e
 
         slides.append(Slide(id, area_camera=ordered_area))
 
@@ -357,6 +361,8 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
 
     x, y, _colour = cropped.shape
     try:
+        # TODO :: sort this so one can error.
+        #         Or dont, if one is 0, then somethings wrong.
         aspect_ratio = max(
             x / y, y / x
         )  # Get aspect ratio as (long slide / short side)
@@ -364,6 +370,7 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
         logger.error(f"One of {x = }, {y = } is 0")
         return False
 
+    # TODO :: This should depend on pres_view height
     NEW_HEIGHT = 1080
     new_width = int(NEW_HEIGHT * aspect_ratio)
 
@@ -383,6 +390,39 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
     return slide
 
 
+def resize_slides(slides: list[Slide]) -> list[Slide]:
+    assert all(slide.slide_content is not None for slide in slides)
+    max_w: int = max(slide.slide_content.shape[1] for slide in slides)
+    max_h: int = max(slide.slide_content.shape[0] for slide in slides)
+
+    for slide in slides:
+        logger.info(f"{slide.slide_content.shape = }")
+        logger.info(f"{max_h = } {max_w = }")
+        slide.slide_content.resize((max_w, max_h), refcheck=False)
+        # slide_content = slide.slide_content
+        # assert slide_content is not None
+        # TODO :: This is yucky is 101 different ways.
+        # Heavilly leaning on the asumption that aspect ratios
+        # are pretty much the same
+        # slide_content.resize((max_w, max_h))
+        # h, w, _ = slide_content.shape
+        # w_diff = max_w - w
+        # h_diff = max_h - h
+        # slide.slide_content = cv.copyMakeBorder(
+        #     slide_content,
+        #     h_diff // 2,
+        #     h_diff // 2,
+        #     w_diff // 2,
+        #     w_diff // 2,
+        #     cv.BORDER_CONSTANT,
+        #     value=[0, 0, 0],
+        # )
+
+        # slide.slide_content = slide_content
+
+    return slides
+
+
 def get_slides(frame: MatLike) -> list[Slide] | bool:
     slides = detect_slide_tags(frame)
     if slides is None:
@@ -395,11 +435,13 @@ def get_slides(frame: MatLike) -> list[Slide] | bool:
 
     logger.info(f"{slides = }")
 
-    slides_and_content = [
+    slides_and_content: list[Slide] = [  # type: ignore
         v
         for v in [align_and_crop_slide(slide, frame) for slide in slides]
         if v != False
     ]
+    slides_and_content = resize_slides(slides_and_content)
+
     assert all(type(slide) == Slide for slide in slides_and_content)
     return slides_and_content
     # return {slide.id: slide for slide in slides_and_content}

@@ -60,6 +60,7 @@ class Slide:
         raise AttributeError("You cannot directly set top_left")
 
     def overlay(self, image: MatLike) -> Slide:
+        print(f"{self.slide_content.shape = }\n{image.shape = }\n\n")
         assert self.slide_content is not None
         overlay = cv.addWeighted(self.slide_content, 0.5, image, 0.5, 0)
         return Slide(self.id, self.area_camera, overlay)

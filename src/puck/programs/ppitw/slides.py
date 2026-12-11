@@ -4,9 +4,11 @@ import logging
 import chorus
 import cv2 as cv
 from cv2.typing import MatLike
+from numpy import outer
 from PIL import Image, ImageOps
 
 from puck.geometry import Polygon
+from puck.programs.ppitw.slide import Slide
 
 from ...spatial.api import (
     create_image,
@@ -270,6 +272,8 @@ def run(spatial: chorus.Proxy, main_thread):
             if slide.id == 1:
                 annotation_slide = slide
 
+        logger.info(f"{annotation_slide = }")
+
         slides = [slide for slide in slides if slide.id != 1]
 
         logger.info(slides)
@@ -291,6 +295,18 @@ def run(spatial: chorus.Proxy, main_thread):
 
         for slide in slides:
             if slide.area_camera.is_in(active_slide_area):
+                if annotation_slide is not None:
+                    assert annotation_slide.slide_content is not None
+                    im1 = slide.slide_content.copy()
+                    im2 = annotation_slide.slide_content.copy()
+                    im1 = im1.T
+                    im2 = im2.T
+                    logger.info(im1.shape)
+                    logger.info(im2.shape)
+                    imout = cv.addWeighted(im1, 1, im2, 0, 0)
+                    logger.info(imout.shape)
+                    slide = Slide(slide.id, slide.area_camera, imout)
+                    # slide.overlay(annotation_slide.slide_content)
                 if len(active_image_ids) > 0 and not slide.is_small:
                     assert slide.slide_content is not None
                     w, h, _d = slide.slide_content.shape
@@ -308,7 +324,10 @@ def run(spatial: chorus.Proxy, main_thread):
                     logger.info(f"{pres_slide_img_id = } !!!!!!!!!!!!!")
                 else:
                     update_slide(
-                        main_thread, slide, pres_slide_img_id[0], pres_slide_img_id[1]
+                        main_thread,
+                        slide,
+                        pres_slide_img_id[0],
+                        pres_slide_img_id[1],
                     )
 
         if (
@@ -324,6 +343,7 @@ def run(spatial: chorus.Proxy, main_thread):
             remove_slide(main_thread, *pres_slide_img_id)
             pres_slide_img_id = None
 
+        exit()
         # for slide in slides:
         #     assert slide.slide_content is not None
         #     cv.imwrite(f"content_{slide.id}.png", slide.slide_content)
