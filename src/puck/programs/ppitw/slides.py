@@ -97,10 +97,33 @@ def show_images(
     # If we will have exactly 1 image after this fn executes
     scale_up = len(tags_to_tkinter) > 1 and len(to_keep) + len(to_add) == 1
 
+    post = tags_to_tkinter.copy()
+
+    # INFO :: Removes all images that were shown previous lap,
+    #         and rebuilds changes array.
     if scale_down or scale_up:
         for img_id, (tk_id, canvas_idx) in tags_to_tkinter.items():
             remove_image(main_thread, tk_id, canvas_idx)
-            to_add.append(img_id)
+            del post[img_id]
+
+    tags_to_tkinter = post.copy()
+
+    to_add = [
+        img_id for img_id in img_ids if img_id not in tags_to_tkinter
+    ]  # if an image was shown last time, and should still be shown, do nothing with it (i.e. do not schedule it to be added)
+    logger.info(f"{tags_to_tkinter = }")
+    # to_remove = []
+    to_remove = [
+        (tkinter_id, canvas)
+        for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
+        if img_id not in img_ids
+    ]  # if an image was shown last time, and should not be now, get its tkinter_id to remove later
+    # to_keep = {}
+    to_keep = {
+        img_id: (tkinter_id, canvas)
+        for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
+        if img_id in img_ids
+    }  # which images am I keeping, will be used later to return all active images
 
     # TODO :: Figure out how to peoperly scale and update old images,
     #   might require adding an image to the dictionary,
