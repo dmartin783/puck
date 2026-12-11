@@ -24,12 +24,15 @@ def update_polygon(canvas: Proxy, graphical_id: int, polygon: Polygon):
     canvas.tell.coords(graphical_id, points)
 
 
-def create_image(main_thread: Proxy, image: ImageTk) -> tuple[int, int]:
-    return main_thread.ask.set_image(image)
+def create_image(
+    main_thread: Proxy, image: Image.Image, scale: float
+) -> tuple[int, int]:
+    return main_thread.ask.set_image(image, scale)
 
 
-def update_image(main_thread: Proxy, image: ImageTk, tk_id: int):
-    main_thread.tell.update_image(image, tk_id)
+def update_image(main_thread: Proxy, scale: float, tk_id: int, canvas_idx: int):
+    print("UPDATE IMAGE\n\n\n\n\n\n")
+    main_thread.tell.update_image(scale, tk_id, canvas_idx)
 
 
 def remove_image(main_thread: Proxy, tk_id: int, idx: int):

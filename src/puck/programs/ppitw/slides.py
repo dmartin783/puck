@@ -14,6 +14,7 @@ from ...spatial.api import (
     create_slide,
     remove_image,
     remove_slide,
+    update_image,
     update_slide,
 )
 from .slide_detection import detect_active_area_tags, get_slides
@@ -103,27 +104,36 @@ def show_images(
     #         and rebuilds changes array.
     if scale_down or scale_up:
         for img_id, (tk_id, canvas_idx) in tags_to_tkinter.items():
-            remove_image(main_thread, tk_id, canvas_idx)
-            del post[img_id]
+            # TODO :: Update this to use update_image?
+            # I know which images im keeping (to_keep), and can therefore
+            # update those images, and remove the rest?
+            logger.info(f"{to_keep = }\n{img_id = }\n\n\n")
+            if img_id in to_keep:
+                update_image(
+                    main_thread,
+                    2 if scale_up else 0.5 if scale_down else 1,
+                    tk_id,
+                    canvas_idx,
+                )
+            else:
+                remove_image(main_thread, tk_id, canvas_idx)
+                del post[img_id]
 
     tags_to_tkinter = post.copy()
 
-    to_add = [
-        img_id for img_id in img_ids if img_id not in tags_to_tkinter
-    ]  # if an image was shown last time, and should still be shown, do nothing with it (i.e. do not schedule it to be added)
-    logger.info(f"{tags_to_tkinter = }")
-    # to_remove = []
-    to_remove = [
-        (tkinter_id, canvas)
-        for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
-        if img_id not in img_ids
-    ]  # if an image was shown last time, and should not be now, get its tkinter_id to remove later
-    # to_keep = {}
-    to_keep = {
-        img_id: (tkinter_id, canvas)
-        for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
-        if img_id in img_ids
-    }  # which images am I keeping, will be used later to return all active images
+    # to_add = [
+    #     img_id for img_id in img_ids if img_id not in tags_to_tkinter
+    # ]  # if an image was shown last time, and should still be shown, do nothing with it (i.e. do not schedule it to be added)
+    # to_remove = [
+    #     (tkinter_id, canvas)
+    #     for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
+    #     if img_id not in img_ids
+    # ]  # if an image was shown last time, and should not be now, get its tkinter_id to remove later
+    # to_keep = {
+    #     img_id: (tkinter_id, canvas)
+    #     for img_id, (tkinter_id, canvas) in tags_to_tkinter.items()
+    #     if img_id in img_ids
+    # }  # which images am I keeping, will be used later to return all active images
 
     # TODO :: Figure out how to peoperly scale and update old images,
     #   might require adding an image to the dictionary,
@@ -135,10 +145,10 @@ def show_images(
     logger.info(f"{to_keep = }")
     logger.info(f"{to_remove = }")
 
-    if len(to_add) + len(to_keep) == 1:
-        scale = 1
-    else:
-        scale = 2
+    # if len(to_add) + len(to_keep) == 1:
+    #     scale = 1
+    # else:
+    #     scale = 2
 
     images_2 = [
         Image.open(registered_image_paths[id]) for id in to_add
@@ -185,13 +195,16 @@ def show_images(
         )
         for image, (angle, flip) in zip(images_2, images_2_angles)
     ]
-    for img in images_2_rotated:
-        img.thumbnail((dimentions[0] // scale, dimentions[1] // scale))
+    # for img in images_2_rotated:
+    #     img.thumbnail((dimentions[0] // scale, dimentions[1] // scale))
 
-    active_images = [
-        ImageTk.PhotoImage(img) for img in images_2_rotated
-    ]  # these are the images i need to show
-    logger.info(f"{active_images = }")
+    for img in images_2_rotated:
+        img.thumbnail(dimentions)
+
+    # active_images = [
+    #     ImageTk.PhotoImage(img) for img in images_2_rotated
+    # ]  # these are the images i need to show
+    # logger.info(f"{active_images = }")
 
     just_added_ids = {}
     # if there are images to add.
@@ -206,8 +219,16 @@ def show_images(
     #         logger.info(ret)
     #         # TODO :: Flash surface red if false
 
-    for id, image in zip(to_add, active_images):
-        ret = create_image(main_thread, image)
+    for id, image in zip(to_add, images_2_rotated):
+        # scale = 1
+        if len(to_add) + len(to_keep) == 1:
+            scale = 1
+        elif scale_up:
+            scale = 2
+        else:
+            scale = 0.5
+        # scale = 0.5 if scale_down else 2.0 if scale_up else 1
+        ret = create_image(main_thread, image, scale)
         logger.info(f"create_image {ret = }")
         just_added_ids[id] = ret
     # just_added_ids: dict[int, tuple[int, int]] = {
