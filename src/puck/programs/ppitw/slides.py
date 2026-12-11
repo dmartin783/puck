@@ -29,6 +29,7 @@ def show_images(
     # tag id to tkinter image object id and canvas index on pres screen
     tags_to_tkinter: dict[int, tuple[int, int]],
     frame: MatLike,
+    is_slide: bool,
     registered_image_paths: list[str],
     dimentions: tuple[int, int],  # Dimentions of pres_view
     main_thread: chorus.Proxy,
@@ -94,9 +95,9 @@ def show_images(
     #         Its fine.
 
     # If we will have more than 1 image after this fn executes
-    scale_down = len(tags_to_tkinter) == 1 and len(to_add) >= 1
+    scale_down = len(tags_to_tkinter) == 1 and len(to_add) + is_slide >= 1
     # If we will have exactly 1 image after this fn executes
-    scale_up = len(tags_to_tkinter) > 1 and len(to_keep) + len(to_add) == 1
+    scale_up = len(tags_to_tkinter) > 1 and len(to_keep) + len(to_add) + is_slide == 1
 
     post = tags_to_tkinter.copy()
 
@@ -220,7 +221,6 @@ def show_images(
     #         # TODO :: Flash surface red if false
 
     for id, image in zip(to_add, images_2_rotated):
-        # scale = 1
         if len(to_add) + len(to_keep) == 1:
             scale = 1
         elif scale_up:
@@ -338,6 +338,7 @@ def run(spatial: chorus.Proxy, main_thread):
         active_image_ids: dict[int, tuple[int, int]] = show_images(
             active_image_ids,
             frame,
+            True if pres_slide_img_id is not None else False,
             registered_image_paths,
             (WIDTH, HEIGHT),
             main_thread,

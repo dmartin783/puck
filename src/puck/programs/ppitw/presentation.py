@@ -78,6 +78,8 @@ class PresView:
     def update_slide(self, slide: Slide, id: int, idx: int):
         assert self.canvases[idx] is not None
         logger.info(f"{self.canvases = }")
+        h, w, _ = slide.slide_content.shape
+        self.canvases[idx].config(width=w, height=h)
         self.canvases[idx].itemconfig(id, image=slide.slide_content_tk)  # type: ignore
         self.canvases[idx].slide = slide.slide_content_tk  # type: ignore
 

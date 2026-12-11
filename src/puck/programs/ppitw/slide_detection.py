@@ -360,7 +360,9 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
     NEW_HEIGHT = 1080
     new_width = int(NEW_HEIGHT * aspect_ratio)
 
-    scaled = cv.resize(cropped, (new_width, NEW_HEIGHT))
+    scaled = cv.resize(
+        cropped, (new_width, NEW_HEIGHT), interpolation=cv.INTER_LANCZOS4
+    )
 
     # logger.info(f"{scaled.shape = } {cropped.shape = }")
 
