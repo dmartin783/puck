@@ -391,14 +391,15 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
 
 
 def resize_slides(slides: list[Slide]) -> list[Slide]:
-    assert all(slide.slide_content is not None for slide in slides)
     max_w: int = max(slide.slide_content.shape[1] for slide in slides)
     max_h: int = max(slide.slide_content.shape[0] for slide in slides)
 
     for slide in slides:
+        assert slide.slide_content is not None
         logger.info(f"{slide.slide_content.shape = }")
         logger.info(f"{max_h = } {max_w = }")
-        slide.slide_content.resize((max_w, max_h), refcheck=False)
+        # slide.slide_content.resize((max_w, max_h), refcheck=False)
+        slide.slide_content = cv.resize(slide.slide_content, (max_w, max_h))
         # slide_content = slide.slide_content
         # assert slide_content is not None
         # TODO :: This is yucky is 101 different ways.

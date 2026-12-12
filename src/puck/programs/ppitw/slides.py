@@ -297,16 +297,7 @@ def run(spatial: chorus.Proxy, main_thread):
             if slide.area_camera.is_in(active_slide_area):
                 if annotation_slide is not None:
                     assert annotation_slide.slide_content is not None
-                    im1 = slide.slide_content.copy()
-                    im2 = annotation_slide.slide_content.copy()
-                    im1 = im1.T
-                    im2 = im2.T
-                    logger.info(im1.shape)
-                    logger.info(im2.shape)
-                    imout = cv.addWeighted(im1, 1, im2, 0, 0)
-                    logger.info(imout.shape)
-                    slide = Slide(slide.id, slide.area_camera, imout)
-                    # slide.overlay(annotation_slide.slide_content)
+                    slide = slide.overlay(annotation_slide)
                 if len(active_image_ids) > 0 and not slide.is_small:
                     assert slide.slide_content is not None
                     w, h, _d = slide.slide_content.shape

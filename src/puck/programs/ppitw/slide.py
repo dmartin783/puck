@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 import cv2 as cv
+import numpy
 from cv2.typing import MatLike
 from PIL import Image, ImageTk
 
@@ -27,8 +28,11 @@ class Slide:
 
         self.area_camera: Polygon = area_camera  # slide area in camera space
         self._slide_content: MatLike | None = slide_content  # slide content image
+        self.slide_content_pil: Image.Image | None = (
+            None if slide_content is None else Image.fromarray(slide_content)
+        )
         self.slide_content_tk: ImageTk | None = (
-            slide_content
+            None
             if slide_content is None
             else ImageTk.PhotoImage(
                 Image.fromarray(cv.cvtColor(slide_content, cv.COLOR_BGR2RGB))
@@ -47,9 +51,8 @@ class Slide:
     @slide_content.setter
     def slide_content(self, img: MatLike):
         self._slide_content = img
-        self.slide_content_tk = ImageTk.PhotoImage(
-            Image.fromarray(cv.cvtColor(img, cv.COLOR_BGR2RGB))
-        )
+        self.slide_content_pil = Image.fromarray(cv.cvtColor(img, cv.COLOR_BGR2RGB))
+        self.slide_content_tk = ImageTk.PhotoImage(self.slide_content_pil)
 
     @property
     def top_left(self):
@@ -59,8 +62,12 @@ class Slide:
     def top_left(self, point: Point):
         raise AttributeError("You cannot directly set top_left")
 
-    def overlay(self, image: MatLike) -> Slide:
-        print(f"{self.slide_content.shape = }\n{image.shape = }\n\n")
-        assert self.slide_content is not None
-        overlay = cv.addWeighted(self.slide_content, 0.5, image, 0.5, 0)
-        return Slide(self.id, self.area_camera, overlay)
+    def overlay(self, other: Slide) -> Slide:
+        print(f"{self.slide_content.shape = }\n{other.slide_content.shape = }\n\n")
+        print(f"{self.slide_content_pil.width = } {other.slide_content_pil.width = }")
+        print(f"{self.slide_content_pil.height = } {other.slide_content_pil.height = }")
+        assert self.slide_content_pil is not None
+        assert other.slide_content_pil is not None
+        overlay_pil = Image.blend(self.slide_content_pil, other.slide_content_pil, 0.3)
+        overlay_opencv = cv.cvtColor(numpy.array(overlay_pil), cv.COLOR_RGB2BGR)
+        return Slide(self.id, self.area_camera, overlay_opencv)
