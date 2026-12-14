@@ -386,7 +386,10 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
         cv.imwrite(f"rotated_{slide.id}.png", rotated)
         cv.imwrite(f"scaled_{slide.id}.png", scaled)
     # TODO :: REFACTOR AND UPSCALE
+    logger.info(f"{cropped = }\nSLIDE_DETECTION\n\n\n")
     slide.slide_content = scaled
+    slide.rot_mat = rot_mat
+    slide.unscaled_content = cropped
     return slide
 
 

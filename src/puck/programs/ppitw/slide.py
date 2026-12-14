@@ -3,6 +3,7 @@ from dataclasses import dataclass
 import cv2 as cv
 import numpy
 from cv2.typing import MatLike
+from numpy.typing import NDArray
 from PIL import Image, ImageTk
 
 from puck.geometry import Point, Polygon
@@ -20,6 +21,7 @@ class Slide:
         id: int,
         area_camera: Polygon,
         slide_content: MatLike | None = None,
+        # unscaled_content: MatLike | None = None,
         is_small: bool = False,
     ):
         # tags: Sequence[MatLike]  # Both tags that make up the slide corners
@@ -28,6 +30,7 @@ class Slide:
 
         self.area_camera: Polygon = area_camera  # slide area in camera space
         self._slide_content: MatLike | None = slide_content  # slide content image
+        self._unscaled_content: MatLike | None = None
         self.slide_content_pil: Image.Image | None = (
             None if slide_content is None else Image.fromarray(slide_content)
         )
@@ -38,6 +41,7 @@ class Slide:
                 Image.fromarray(cv.cvtColor(slide_content, cv.COLOR_BGR2RGB))
             )
         )
+        self.rot_mat: NDArray | None = None
         self.is_small = is_small
 
     def __repr__(self) -> str:
@@ -55,6 +59,17 @@ class Slide:
         self.slide_content_tk = ImageTk.PhotoImage(self.slide_content_pil)
 
     @property
+    def unscaled_content(self) -> MatLike | None:
+        return self._unscaled_content
+
+    @unscaled_content.setter
+    def unscaled_content(self, img: MatLike):
+        self._unscaled_content = img
+        self.unscaled_content_tk = ImageTk.PhotoImage(
+            Image.fromarray(cv.cvtColor(img, cv.COLOR_BGR2RGB))
+        )
+
+    @property
     def top_left(self):
         return self.area_camera[0]
 
@@ -63,6 +78,9 @@ class Slide:
         raise AttributeError("You cannot directly set top_left")
 
     def overlay(self, other: Slide) -> Slide:
+        """
+        Overlays `other` ontop of `self`, keeping `other`s camera-space position
+        """
         print(f"{self.slide_content.shape = }\n{other.slide_content.shape = }\n\n")
         print(f"{self.slide_content_pil.width = } {other.slide_content_pil.width = }")
         print(f"{self.slide_content_pil.height = } {other.slide_content_pil.height = }")
@@ -70,4 +88,4 @@ class Slide:
         assert other.slide_content_pil is not None
         overlay_pil = Image.blend(self.slide_content_pil, other.slide_content_pil, 0.3)
         overlay_opencv = cv.cvtColor(numpy.array(overlay_pil), cv.COLOR_RGB2BGR)
-        return Slide(self.id, self.area_camera, overlay_opencv)
+        return Slide(self.id, other.area_camera, overlay_opencv)

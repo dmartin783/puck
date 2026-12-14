@@ -14,12 +14,13 @@ from ...spatial.api import (
     create_image,
     create_polygon,
     create_slide,
+    draw_overlay,
     remove_image,
     remove_slide,
     update_image,
     update_slide,
 )
-from .slide_detection import detect_active_area_tags, get_slides
+from .slide_detection import detect_active_area_tags, get_slides, transform_shape
 
 logger = logging.getLogger(__name__)
 
@@ -297,6 +298,16 @@ def run(spatial: chorus.Proxy, main_thread):
             if slide.area_camera.is_in(active_slide_area):
                 if annotation_slide is not None:
                     assert annotation_slide.slide_content is not None
+                    # poly_trans = transform_shape(
+                    #     annotation_slide.area_camera, homography_matrix
+                    # )
+                    # create_polygon(main_thread, poly_trans)
+                    draw_overlay(
+                        main_thread,
+                        slide,
+                        annotation_slide.area_camera,
+                        homography_matrix,
+                    )
                     slide = slide.overlay(annotation_slide)
                 if len(active_image_ids) > 0 and not slide.is_small:
                     assert slide.slide_content is not None
@@ -334,7 +345,6 @@ def run(spatial: chorus.Proxy, main_thread):
             remove_slide(main_thread, *pres_slide_img_id)
             pres_slide_img_id = None
 
-        exit()
         # for slide in slides:
         #     assert slide.slide_content is not None
         #     cv.imwrite(f"content_{slide.id}.png", slide.slide_content)
