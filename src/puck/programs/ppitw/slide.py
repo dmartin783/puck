@@ -24,13 +24,10 @@ class Slide:
         # unscaled_content: MatLike | None = None,
         is_small: bool = False,
     ):
-        # tags: Sequence[MatLike]  # Both tags that make up the slide corners
-        # ids: MatLike  # Corrosponding ids
         self.id: int = id  # slide id is id of tag in top left corner
 
         self.area_camera: Polygon = area_camera  # slide area in camera space
         self._slide_content: MatLike | None = slide_content  # slide content image
-        self._unscaled_content: MatLike | None = None
         self.slide_content_pil: Image.Image | None = (
             None if slide_content is None else Image.fromarray(slide_content)
         )
@@ -41,6 +38,7 @@ class Slide:
                 Image.fromarray(cv.cvtColor(slide_content, cv.COLOR_BGR2RGB))
             )
         )
+        self._unscaled_content: MatLike | None = None
         self.rot_mat: NDArray | None = None
         self.is_small = is_small
 
@@ -65,6 +63,7 @@ class Slide:
     @unscaled_content.setter
     def unscaled_content(self, img: MatLike):
         self._unscaled_content = img
+        # TODO :: Something with rotation matrices
         self.unscaled_content_tk = ImageTk.PhotoImage(
             Image.fromarray(cv.cvtColor(img, cv.COLOR_BGR2RGB))
         )

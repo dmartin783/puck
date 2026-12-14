@@ -52,29 +52,14 @@ def remove_slide(main_thread: Proxy, id: int, idx: int):
     main_thread.tell.remove_slide(id, idx)
 
 
-def draw_overlay(
-    main_thread: Proxy, slide: Slide, area_camera: Polygon, h_mat: NDArray
-) -> int:
+def draw_overlay(main_thread: Proxy, img: tkinter.PhotoImage) -> int:
     print("DRAWING OVERLAY!! \n\n\n\n\n")
-    print(f"{slide.area_camera}")
-    print(f"{slide.unscaled_content}")
-
-    area_projector = transform_shape(area_camera, h_mat)
-    tl, tr, br, bl = area_projector.points
-    width = tr - tl
-    height = br - tr
-    width = int((width.x**2 + width.y**2) ** (1 / 2))
-    height = int((height.x**2 + height.y**2) ** (1 / 2))
-
-    unscaled = slide.unscaled_content
-    assert unscaled is not None
-    unscaled_scaled = cv.resize(unscaled, (width, height))
-
-    slide.unscaled_content_tk = ImageTk.PhotoImage(Image.fromarray(unscaled_scaled))
+    # print(f"{slide.area_camera}")
+    # print(f"{slide.unscaled_content}")
 
     return main_thread.ask.create_image(
-        tl.x,
-        tl.y,
-        image=slide.unscaled_content_tk,
+        0,
+        0,
+        image=img,
         anchor=tkinter.NW,
     )

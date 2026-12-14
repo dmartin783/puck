@@ -5,7 +5,7 @@ import chorus
 import cv2 as cv
 from cv2.typing import MatLike
 from numpy import outer
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageTk
 
 from puck.geometry import Polygon
 from puck.programs.ppitw.slide import Slide
@@ -223,6 +223,7 @@ def run(spatial: chorus.Proxy, main_thread):
     logger.info(homography_matrix.T)
     h_inv = homography_matrix.T
 
+    projected_slide = None
     frame = None
 
     active_slide_area = None
@@ -302,11 +303,28 @@ def run(spatial: chorus.Proxy, main_thread):
                     #     annotation_slide.area_camera, homography_matrix
                     # )
                     # create_polygon(main_thread, poly_trans)
+
+                    area_projector = transform_shape(
+                        annotation_slide.area_camera, homography_matrix
+                    )
+                    tl, tr, br, bl = area_projector.points
+                    width = tr - tl
+                    height = br - tr
+                    width = int((width.x**2 + width.y**2) ** (1 / 2))
+                    height = int((height.x**2 + height.y**2) ** (1 / 2))
+
+                    unscaled = slide.unscaled_content
+                    assert unscaled is not None
+                    unscaled_scaled = cv.resize(unscaled, (width, height))
+
+                    projected_slide = ImageTk.PhotoImage(
+                        Image.fromarray(unscaled_scaled)
+                    )
+
+                    assert projected_slide is not None
                     draw_overlay(
                         main_thread,
-                        slide,
-                        annotation_slide.area_camera,
-                        homography_matrix,
+                        projected_slide,
                     )
                     slide = slide.overlay(annotation_slide)
                 if len(active_image_ids) > 0 and not slide.is_small:
