@@ -6,6 +6,7 @@ from pickle import UnpicklingError
 # External Packages
 import cv2 as cv
 import numpy as np
+from numpy.typing import NDArray
 
 from .calibration.calibrate import CalibrationInfo, calibrate
 
@@ -36,7 +37,7 @@ def show_camera_pov(frame):
 
 def camera_setup(
     camera_id: int, camera_calibration: str = "data/camera_cal.npy"
-) -> cv.VideoCapture:
+) -> tuple[NDArray, cv.VideoCapture]:
     """Set up your camera to get a videofeed input.
 
         Args:
@@ -50,6 +51,28 @@ def camera_setup(
     # Get one frame to verify camera is working (will throw if broken)
     _, frame = cam.read()
     cv.cvtColor(frame, cv.COLOR_BGR2RGB)
+
+    bounds_detector = cv.aruco.ArucoDetector(dictionary=DICT)
+    tags, ids, _ = bounds_detector.detectMarkers(frame)
+    tags = [tag for id, tag in zip(ids, tags) if id > 4]
+    ids = [id for id in ids if id > 4]
+    logger.info(f"{tags}\n{ids}")
+    ids = list(ids)
+    # Tags in order from id 0 -> id 3 clockwise
+    ordered_tags = [tags[ids.index(id)] for id in ids]
+    logger.info(f"{ordered_tags = }")
+    projector_corners = [average_pt(Polygon.from_array(tag[0])) for tag in ordered_tags]
+    logger.info(f"{projector_corners = }")
+    # INFO :: I now have a clockwise list of the corners of the projectable space in *camera space* coordinates.
+    # These should map to (0, 0), (1920, 0), (1920, 1080), (0, 1080)
+    # Or whatever the width/height of the projector is.
+    cv_projector_corners = np.float32([[p.x, p.y] for p in projector_corners])
+    logger.info(f"{cv_projector_corners}")
+    trans = cv.getPerspectiveTransform(
+        cv_projector_corners,
+        np.float32([[0, 0], [1920, 0], [1920, 1080], [0, 1080]]),
+    )
+    logger.info(trans)
 
     camera_perspective_window_setup(CAMERA_PERSPECTIVE_WINDOW_NAME)
     try:
@@ -65,6 +88,7 @@ def camera_setup(
     if homography_matrix.all() == None:
         logger.fatal("Homography Matrix failed to generate. Terminating.")
 
+    return trans, cam
     return homography_matrix, cam
 
 
@@ -95,6 +119,8 @@ def detect_paper_tags(
     """
     april_tag_detector = cv.aruco.ArucoDetector(dictionary=DICT)
     tags, ids, _ = april_tag_detector.detectMarkers(frame)
+    tags = [tag for id, tag in zip(ids, tags) if id <= 4]
+    ids = [id for id in ids if id <= 4]
     if ids is None:
         return []
     else:
