@@ -5,17 +5,22 @@ import chorus
 import cv2 as cv
 import numpy as np
 from cv2.typing import MatLike
-from PIL import Image, ImageOps
+from numpy.typing import NDArray
+from PIL import Image, ImageOps, ImageTk
 
 from puck.geometry import Polygon
+from puck.programs.ppitw.slide import Slide
 
 from ...spatial.api import (
     create_image,
     create_polygon,
     create_slide,
+    draw_overlay,
     remove_image,
+    remove_overlay,
     remove_slide,
     update_image,
+    update_overlay,
     update_slide,
 )
 from .slide_detection import detect_active_area_tags, get_slides, transform_shape
@@ -217,10 +222,12 @@ def run(spatial: chorus.Proxy, main_thread):
     # )
 
     _, homography_matrix = chorus.receive(lambda m: m[0] == "h_mat")
+    homography_matrix: NDArray
     logger.info(homography_matrix)
     logger.info(homography_matrix.T)
     h_inv = homography_matrix.T
 
+    overlay_img_id = None
     frame = None
 
     active_slide_area = None
@@ -245,9 +252,9 @@ def run(spatial: chorus.Proxy, main_thread):
 
     # Handle messages
     while True:
-        logger.info("Drawing Active Area")
-        if active_id is None:
-            active_id = create_polygon(main_thread, active_slide_area_trans)
+        # logger.info("Drawing Active Area")
+        # if active_id is None:
+        #     active_id = create_polygon(main_thread, active_slide_area_trans)
 
         logger.info(f"{registered_image_paths = }")
         logger.info("Detecting slides")
@@ -260,7 +267,7 @@ def run(spatial: chorus.Proxy, main_thread):
         if frame is None:
             continue
 
-        slides = get_slides(frame)
+        slides = get_slides(frame, homography_matrix)
 
         if slides == False:
             logger.warning("Error in get_slides")
@@ -270,6 +277,16 @@ def run(spatial: chorus.Proxy, main_thread):
 
         if len(slides) == 0:
             logger.info("no slides")
+
+        # We now for sure have a list of slides that exist.
+        annotation_slide = None
+        for slide in slides:
+            if slide.id == 1:
+                annotation_slide = slide
+
+        logger.info(f"{annotation_slide = }")
+
+        slides = [slide for slide in slides if slide.id != 1]
 
         logger.info(slides)
 
@@ -290,6 +307,131 @@ def run(spatial: chorus.Proxy, main_thread):
 
         for slide in slides:
             if slide.area_camera.is_in(active_slide_area):
+                logger.info(f"{slide = }")
+                if annotation_slide is not None:
+                    logger.info("INSIDE ANNOTATION SLIDE")
+                    assert annotation_slide.slide_content is not None
+                    assert annotation_slide.rot_mat is not None
+                    assert slide.slide_content is not None
+                    # poly_trans = transform_shape(
+                    #     annotation_slide.area_camera, homography_matrix
+                    # )
+                    # create_polygon(main_thread, poly_trans)
+                    # TODO :: Need a warpAffine in here somewhere i think
+
+                    # TODO ::  Have area in camera space the image was captured at.
+                    # Want to transform from unscaled image to that area
+                    # Then from that area to projector is solved
+
+                    # TODO :: When I say transform from unscaled image to camera space
+                    # what I mean is find a translation and rotation that puts the slide image there.
+                    # Translation vector is just the annotation_slide.topleft
+                    # rotation is annotation_slide.rotation_angle
+
+                    # TODO :: Scale content to correct size first?
+                    # correct size is the width and height of the annotation slide
+
+                    annotation_slide_width_proj = int(
+                        annotation_slide.area_projector.points[0].dist_to(
+                            annotation_slide.area_projector.points[1]
+                        )
+                    )
+                    annotation_slide_height_proj = int(
+                        annotation_slide.area_projector.points[0].dist_to(
+                            annotation_slide.area_projector.points[3]
+                        )
+                    )
+
+                    # scaled_content = cv.resize(
+                    #     slide.unscaled_content,
+                    #     (annotation_slide_width_proj, annotation_slide_height_proj),
+                    # )
+
+                    dsize = (1920, 1080)
+
+                    translation_matrix = np.float32(
+                        [
+                            [1, 0, annotation_slide.top_left.x],
+                            [0, 1, annotation_slide.top_left.y],
+                        ]
+                    )
+                    logger.info(translation_matrix)
+                    warped_content = cv.warpAffine(
+                        slide.unscaled_content, translation_matrix, dsize
+                    )
+                    center = annotation_slide.top_left.to_numpy().astype(np.float32)[
+                        0:2
+                    ]
+                    logger.info(center)
+                    rotation_matrix = cv.getRotationMatrix2D(
+                        center,
+                        np.rad2deg(-annotation_slide.rotation_angle),
+                        1.0,
+                    )
+                    warped_content = cv.warpAffine(
+                        warped_content, rotation_matrix, dsize
+                    )
+                    logger.info(homography_matrix[:2, :])
+                    warped_content = cv.warpAffine(
+                        warped_content, homography_matrix[:2, :], dsize
+                    )
+
+                    # logger.info(np.rad2deg(-annotation_slide.rotation_angle))
+                    # rot_mat = cv.getRotationMatrix2D(
+                    #     [0, 0], np.rad2deg(-annotation_slide.rotation_angle), 1
+                    # )
+                    # # TODO :: Rotationg about top left corner, so also want to translate right by the difference in x between topmsot and leftmost
+
+                    # # INFO:: width of an image is its leftmost point minus its rightmost point.
+                    # # simmilarly for height
+                    # sorted_left_right = sorted(
+                    #     annotation_slide.area_projector.points, key=lambda p: p.x
+                    # )
+                    # leftmost = sorted_left_right[0]
+                    # rightmost = sorted_left_right[-1]
+                    # sorted_top_bottom = sorted(
+                    #     annotation_slide.area_projector.points, key=lambda p: p.y
+                    # )
+                    # topmost = sorted_top_bottom[0]
+                    # bottommost = sorted_top_bottom[-1]
+                    # logger.info((leftmost, rightmost))
+                    # logger.info((topmost, bottommost))
+                    # width = rightmost.x - leftmost.x
+                    # height = bottommost.y - topmost.y
+                    # right_translate_dist: int = topmost.x - leftmost.x
+                    # trans_mat = np.float32([[1, 0, right_translate_dist], [0, 1, 0]])
+
+                    # logger.info(rot_mat)
+                    # logger.info(trans_mat)
+                    # warped_content = cv.warpAffine(
+                    #     slide.unscaled_content, trans_mat, (width, height)
+                    # )
+                    # warped_content = cv.warpAffine(
+                    #     warped_content, rot_mat, (width, height)
+                    # )
+
+                    # logger.info((width, height))
+                    # logger.info(f"{warped_content.shape = }")
+
+                    global overlay_slide
+                    overlay_slide = Slide(
+                        id=-1,
+                        area_camera=annotation_slide.area_camera,
+                        area_projector=annotation_slide.area_projector,
+                        slide_content=warped_content,
+                    )
+
+                    if overlay_img_id is None:
+                        overlay_img_id = draw_overlay(main_thread, overlay_slide)
+                    else:
+                        update_overlay(main_thread, overlay_img_id, overlay_slide)
+                    # assert projected_slide is not None
+                    # draw_overlay(main_thread, projected_slide)
+                    slide = slide.overlay(annotation_slide)
+                    # logger.info(slide)
+                elif overlay_img_id is not None:
+                    remove_overlay(main_thread, overlay_img_id)
+
                 if len(active_image_ids) > 0 and not slide.is_small:
                     assert slide.slide_content is not None
                     w, h, _d = slide.slide_content.shape
@@ -307,7 +449,10 @@ def run(spatial: chorus.Proxy, main_thread):
                     logger.info(f"{pres_slide_img_id = } !!!!!!!!!!!!!")
                 else:
                     update_slide(
-                        main_thread, slide, pres_slide_img_id[0], pres_slide_img_id[1]
+                        main_thread,
+                        slide,
+                        pres_slide_img_id[0],
+                        pres_slide_img_id[1],
                     )
 
         if (

@@ -18,6 +18,12 @@ N_TAGS = 3
 
 __all__ = ["get_slides"]
 
+# TODO :: Overlay slide is definied by the regular slide tags, with a 1 in the top left.
+# - Rework slide detection to also reject 1 tags as invalid corners.
+# - Rework authoring system to do the same.
+# - Could also use an image tag...
+# - Switch images to use standard41hwhatever
+
 
 def transform_point(point: Point, homography_matrix: NDArray) -> Point:
     """Transforms point from a detected point to a point in projection space."""
@@ -55,6 +61,7 @@ def average_pt(tag: Polygon) -> Point:
 def detect_active_area_tags(
     frame: NDArray | None, awful_overload_function_boolean: bool = False
 ) -> Polygon | bool | list[tuple[int, Point]]:
+    # WARN :: This fn will never return tag id 1.
     """Determines what slides are within a frame of video.
 
     Currently we are just looking for one slide at a time.
@@ -87,6 +94,7 @@ def detect_active_area_tags(
     if not awful_overload_function_boolean:
         id_tags = [[id, tag] for id, tag in zip(ids, tags) if id == 0]
     else:
+        # INFO :: Reserve 0 and 1 for active slide and annoptations resepctively
         id_tags = [[id, tag] for id, tag in zip(ids, tags) if id != 0]
 
     logger.info(f"{id_tags}")
@@ -130,7 +138,9 @@ def detect_active_area_tags(
     return active_ordered
 
 
-def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
+def detect_slide_tags(
+    frame: NDArray | None, homography_matrix: NDArray
+) -> list[Slide] | bool:
     """Determines what slides are within a frame of video.
 
     Currently we are just looking for one slide at a time.
@@ -146,13 +156,12 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
         logger.debug(f"{frame = }")
         return False
 
-    april_tag_detector = cv.aruco.ArucoDetector(dictionary=SLIDE_TAGS)
+    slide_tag_detector = cv.aruco.ArucoDetector(dictionary=SLIDE_TAGS)
     cv.cvtColor(frame, cv.COLOR_RGB2GRAY)
 
-    tags, ids, _ = april_tag_detector.detectMarkers(
+    tags, ids, _ = slide_tag_detector.detectMarkers(
         frame,
     )  # tags an Nx4 array where N is the number of tags
-    # logger.debug(f"{ids = }")
 
     if ids is None:
         return []  # No tags in image
@@ -243,11 +252,21 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
 
         p3 = p2 + alpha
 
-        ordered_area, _new_points_order = ordered_rectangle(
-            Polygon([p0, p1, p2, p3]), p0
-        )
+        try:
+            ordered_area, _new_points_order = ordered_rectangle(
+                Polygon([p0, p1, p2, p3]), p0
+            )
+        except Exception as e:
+            logger.info(f"{[p0, p1, p2, p3] = }")
+            raise e
 
-        slides.append(Slide(id, area_camera=ordered_area))
+        slides.append(
+            Slide(
+                id,
+                area_camera=ordered_area,
+                area_projector=transform_shape(ordered_area, homography_matrix),
+            )
+        )
 
     # area_camera now contains clockwise ordered list of all points that make up area from top left.
     # points are center points of tags + one that was inferred as being the center of the excluded tag.
@@ -350,6 +369,8 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
 
     x, y, _colour = cropped.shape
     try:
+        # TODO :: sort this so one can error.
+        #         Or dont, if one is 0, then somethings wrong.
         aspect_ratio = max(
             x / y, y / x
         )  # Get aspect ratio as (long slide / short side)
@@ -357,6 +378,7 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
         logger.error(f"One of {x = }, {y = } is 0")
         return False
 
+    # TODO :: This should depend on pres_view height
     NEW_HEIGHT = 1080
     new_width = int(NEW_HEIGHT * aspect_ratio)
 
@@ -372,12 +394,50 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
         cv.imwrite(f"rotated_{slide.id}.png", rotated)
         cv.imwrite(f"scaled_{slide.id}.png", scaled)
     # TODO :: REFACTOR AND UPSCALE
+    logger.info(f"{cropped = }\nSLIDE_DETECTION\n\n\n")
     slide.slide_content = scaled
+    slide.rot_mat = rot_mat
+    slide.rotation_angle = angle
+    slide.unscaled_content = cropped
     return slide
 
 
-def get_slides(frame: MatLike) -> list[Slide] | bool:
-    slides = detect_slide_tags(frame)
+def resize_slides(slides: list[Slide]) -> list[Slide]:
+    max_w: int = max(slide.slide_content.shape[1] for slide in slides)
+    max_h: int = max(slide.slide_content.shape[0] for slide in slides)
+
+    for slide in slides:
+        assert slide.slide_content is not None
+        logger.info(f"{slide.slide_content.shape = }")
+        logger.info(f"{max_h = } {max_w = }")
+        # slide.slide_content.resize((max_w, max_h), refcheck=False)
+        slide.slide_content = cv.resize(slide.slide_content, (max_w, max_h))
+        # slide_content = slide.slide_content
+        # assert slide_content is not None
+        # TODO :: This is yucky is 101 different ways.
+        # Heavilly leaning on the asumption that aspect ratios
+        # are pretty much the same
+        # slide_content.resize((max_w, max_h))
+        # h, w, _ = slide_content.shape
+        # w_diff = max_w - w
+        # h_diff = max_h - h
+        # slide.slide_content = cv.copyMakeBorder(
+        #     slide_content,
+        #     h_diff // 2,
+        #     h_diff // 2,
+        #     w_diff // 2,
+        #     w_diff // 2,
+        #     cv.BORDER_CONSTANT,
+        #     value=[0, 0, 0],
+        # )
+
+        # slide.slide_content = slide_content
+
+    return slides
+
+
+def get_slides(frame: MatLike, homography_matrix: NDArray) -> list[Slide] | bool:
+    slides = detect_slide_tags(frame, homography_matrix)
     if slides is None:
         return []
 
@@ -388,11 +448,16 @@ def get_slides(frame: MatLike) -> list[Slide] | bool:
 
     logger.info(f"{slides = }")
 
-    slides_and_content = [
+    slides_and_content: list[Slide] = [  # type: ignore
         v
         for v in [align_and_crop_slide(slide, frame) for slide in slides]
         if v != False
     ]
+    logger.info(f"{slides_and_content = }")
+    if len(slides_and_content) == 0:
+        return []
+    slides_and_content = resize_slides(slides_and_content)
+
     assert all(type(slide) == Slide for slide in slides_and_content)
     return slides_and_content
     # return {slide.id: slide for slide in slides_and_content}
