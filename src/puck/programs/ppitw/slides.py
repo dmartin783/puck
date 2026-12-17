@@ -241,11 +241,7 @@ def run(spatial: chorus.Proxy, main_thread):
     active_slide_area_trans_cv = cv.perspectiveTransform(
         active_slide_area_numpy, homography_matrix
     )
-    logger.info(active_slide_area)
-    logger.info(active_slide_area_numpy)
-    logger.info(active_slide_area_trans_cv)
     active_slide_area_trans = Polygon.from_array(active_slide_area_trans_cv[0])
-    logger.info(active_slide_area_trans)
 
     # Handle messages
     while True:
@@ -253,7 +249,6 @@ def run(spatial: chorus.Proxy, main_thread):
         if active_id is None:
             active_id = create_polygon(main_thread, active_slide_area_trans)
 
-        exit()
         logger.info(f"{registered_image_paths = }")
         logger.info("Detecting slides")
 

@@ -56,14 +56,11 @@ def camera_setup(
     tags, ids, _ = bounds_detector.detectMarkers(frame)
     tags = [tag for id, tag in zip(ids, tags) if id > 4]
     ids = [id for id in ids if id > 4]
-    logger.info(f"{tags}\n{ids}")
     ids = list(ids)
     # Tags in order from id 0 -> id 3 clockwise
     t_dict = [(id, tag) for id, tag in zip(ids, tags)]
 
     ordered_tags = [tag for _id, tag in sorted(t_dict, key=lambda v: v[0])]
-
-    logger.info(ordered_tags)
 
     projector_corners = [average_pt(Polygon.from_array(tag[0])) for tag in ordered_tags]
 
@@ -79,28 +76,28 @@ def camera_setup(
         cv_projector_corners,
         np.float32([[0, 0], [1920, 0], [1920, 1080], [0, 1080]]),
     )
-    logger.info(trans)
-    top_left = cv_projector_corners[0][0]
-    bottom_left = cv_projector_corners[0][3]
-    top_right = cv_projector_corners[0][1]
-    bottom_right = cv_projector_corners[0][2]
+    # logger.info(trans)
+    # top_left = cv_projector_corners[0][0]
+    # bottom_left = cv_projector_corners[0][3]
+    # top_right = cv_projector_corners[0][1]
+    # bottom_right = cv_projector_corners[0][2]
 
-    logger.info(f"{top_left} {bottom_left} {top_right} {bottom_right}")
+    # logger.info(f"{top_left} {bottom_left} {top_right} {bottom_right}")
 
-    testptinside = np.array([[[top_left[0] + 10, top_left[1] + 10, 0]]])
-    p_in = Point.from_numpy(testptinside[0][0][0:2])
-    testptoutside = np.array([[[10, 10, 0]]])
-    logger.info(testptinside)
-    logger.info(Polygon(projector_corners).is_point_in(p_in))
-    test_pt_in_trans = cv.transform(testptinside, trans)
-    logger.info(test_pt_in_trans)
-    test_pt_out_trans = cv.transform(testptoutside, trans)
-    p_out = Point.from_numpy(testptoutside[0][0][0:2])
-    logger.info(test_pt_out_trans)
-    logger.info(Polygon(projector_corners).is_point_in(p_out))
-    logger.info(cv_projector_corners)
-    projector_total = cv.perspectiveTransform(cv_projector_corners, trans)
-    logger.info(projector_total)
+    # testptinside = np.array([[[top_left[0] + 10, top_left[1] + 10, 0]]])
+    # p_in = Point.from_numpy(testptinside[0][0][0:2])
+    # testptoutside = np.array([[[10, 10, 0]]])
+    # logger.info(testptinside)
+    # logger.info(Polygon(projector_corners).is_point_in(p_in))
+    # test_pt_in_trans = cv.transform(testptinside, trans)
+    # logger.info(test_pt_in_trans)
+    # test_pt_out_trans = cv.transform(testptoutside, trans)
+    # p_out = Point.from_numpy(testptoutside[0][0][0:2])
+    # logger.info(test_pt_out_trans)
+    # logger.info(Polygon(projector_corners).is_point_in(p_out))
+    # logger.info(cv_projector_corners)
+    # projector_total = cv.perspectiveTransform(cv_projector_corners, trans)
+    # logger.info(projector_total)
 
     camera_perspective_window_setup(CAMERA_PERSPECTIVE_WINDOW_NAME)
     try:
