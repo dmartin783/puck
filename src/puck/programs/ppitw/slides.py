@@ -1,13 +1,10 @@
 import json
 import logging
-from annotationlib import annotations_to_string
-from os import terminal_size
 
 import chorus
 import cv2 as cv
 import numpy as np
 from cv2.typing import MatLike
-from numpy import outer
 from numpy.typing import NDArray
 from PIL import Image, ImageOps, ImageTk
 
@@ -20,8 +17,10 @@ from ...spatial.api import (
     create_slide,
     draw_overlay,
     remove_image,
+    remove_overlay,
     remove_slide,
     update_image,
+    update_overlay,
     update_slide,
 )
 from .slide_detection import detect_active_area_tags, get_slides, transform_shape
@@ -228,7 +227,7 @@ def run(spatial: chorus.Proxy, main_thread):
     logger.info(homography_matrix.T)
     h_inv = homography_matrix.T
 
-    projected_slide = None
+    overlay_img_id = None
     frame = None
 
     active_slide_area = None
@@ -253,9 +252,9 @@ def run(spatial: chorus.Proxy, main_thread):
 
     # Handle messages
     while True:
-        logger.info("Drawing Active Area")
-        if active_id is None:
-            active_id = create_polygon(main_thread, active_slide_area_trans)
+        # logger.info("Drawing Active Area")
+        # if active_id is None:
+        #     active_id = create_polygon(main_thread, active_slide_area_trans)
 
         logger.info(f"{registered_image_paths = }")
         logger.info("Detecting slides")
@@ -422,11 +421,17 @@ def run(spatial: chorus.Proxy, main_thread):
                         slide_content=warped_content,
                     )
 
-                    draw_overlay(main_thread, overlay_slide)
+                    if overlay_img_id is None:
+                        overlay_img_id = draw_overlay(main_thread, overlay_slide)
+                    else:
+                        update_overlay(main_thread, overlay_img_id, overlay_slide)
                     # assert projected_slide is not None
                     # draw_overlay(main_thread, projected_slide)
-                    # slide = slide.overlay(annotation_slide)
+                    slide = slide.overlay(annotation_slide)
                     # logger.info(slide)
+                elif overlay_img_id is not None:
+                    remove_overlay(main_thread, overlay_img_id)
+
                 if len(active_image_ids) > 0 and not slide.is_small:
                     assert slide.slide_content is not None
                     w, h, _d = slide.slide_content.shape
@@ -449,7 +454,6 @@ def run(spatial: chorus.Proxy, main_thread):
                         pres_slide_img_id[0],
                         pres_slide_img_id[1],
                     )
-                    exit()
 
         if (
             # If all slides are outisde of the active area

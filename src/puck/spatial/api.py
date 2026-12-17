@@ -65,3 +65,11 @@ def draw_overlay(main_thread: Proxy, slide: Slide) -> int:
         image=slide.slide_content_tk,
         anchor=tkinter.NW,
     )
+
+
+def update_overlay(main_thread: Proxy, id: int, slide: Slide):
+    main_thread.tell.itemconfig(id, image=slide.slide_content_tk)
+
+
+def remove_overlay(main_thread: Proxy, id: int):
+    main_thread.tell.delete(id)
