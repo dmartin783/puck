@@ -6,6 +6,7 @@ from cv2.typing import MatLike
 from numpy.typing import NDArray
 from PIL import Image, ImageTk
 
+from puck.camera_processor import transform_shape
 from puck.geometry import Point, Polygon
 
 
@@ -20,6 +21,7 @@ class Slide:
         self,
         id: int,
         area_camera: Polygon,
+        area_projector: Polygon,
         slide_content: MatLike | None = None,
         # unscaled_content: MatLike | None = None,
         is_small: bool = False,
@@ -27,6 +29,7 @@ class Slide:
         self.id: int = id  # slide id is id of tag in top left corner
 
         self.area_camera: Polygon = area_camera  # slide area in camera space
+        self.area_projector: Polygon = area_projector
         self._slide_content: MatLike | None = slide_content  # slide content image
         self.slide_content_pil: Image.Image | None = (
             None if slide_content is None else Image.fromarray(slide_content)
@@ -40,6 +43,7 @@ class Slide:
         )
         self._unscaled_content: MatLike | None = None
         self.rot_mat: NDArray | None = None
+        self.rotation_angle: float | None = None
         self.is_small = is_small
 
     def __repr__(self) -> str:
@@ -53,7 +57,7 @@ class Slide:
     @slide_content.setter
     def slide_content(self, img: MatLike):
         self._slide_content = img
-        self.slide_content_pil = Image.fromarray(cv.cvtColor(img, cv.COLOR_BGR2RGB))
+        self.slide_content_pil = Image.fromarray(cv.cvtColor(img, cv.COLOR_BGRA2RGBA))
         self.slide_content_tk = ImageTk.PhotoImage(self.slide_content_pil)
 
     @property
@@ -87,4 +91,9 @@ class Slide:
         assert other.slide_content_pil is not None
         overlay_pil = Image.blend(self.slide_content_pil, other.slide_content_pil, 0.3)
         overlay_opencv = cv.cvtColor(numpy.array(overlay_pil), cv.COLOR_RGB2BGR)
-        return Slide(self.id, other.area_camera, overlay_opencv)
+        return Slide(
+            self.id,
+            other.area_camera,
+            other.area_projector,
+            overlay_opencv,
+        )

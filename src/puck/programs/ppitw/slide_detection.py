@@ -138,7 +138,9 @@ def detect_active_area_tags(
     return active_ordered
 
 
-def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
+def detect_slide_tags(
+    frame: NDArray | None, homography_matrix: NDArray
+) -> list[Slide] | bool:
     """Determines what slides are within a frame of video.
 
     Currently we are just looking for one slide at a time.
@@ -258,7 +260,13 @@ def detect_slide_tags(frame: NDArray | None) -> list[Slide] | bool:
             logger.info(f"{[p0, p1, p2, p3] = }")
             raise e
 
-        slides.append(Slide(id, area_camera=ordered_area))
+        slides.append(
+            Slide(
+                id,
+                area_camera=ordered_area,
+                area_projector=transform_shape(ordered_area, homography_matrix),
+            )
+        )
 
     # area_camera now contains clockwise ordered list of all points that make up area from top left.
     # points are center points of tags + one that was inferred as being the center of the excluded tag.
@@ -389,6 +397,7 @@ def align_and_crop_slide(slide: Slide, frame: MatLike) -> Slide | bool:
     logger.info(f"{cropped = }\nSLIDE_DETECTION\n\n\n")
     slide.slide_content = scaled
     slide.rot_mat = rot_mat
+    slide.rotation_angle = angle
     slide.unscaled_content = cropped
     return slide
 
@@ -427,8 +436,8 @@ def resize_slides(slides: list[Slide]) -> list[Slide]:
     return slides
 
 
-def get_slides(frame: MatLike) -> list[Slide] | bool:
-    slides = detect_slide_tags(frame)
+def get_slides(frame: MatLike, homography_matrix: NDArray) -> list[Slide] | bool:
+    slides = detect_slide_tags(frame, homography_matrix)
     if slides is None:
         return []
 
@@ -444,6 +453,9 @@ def get_slides(frame: MatLike) -> list[Slide] | bool:
         for v in [align_and_crop_slide(slide, frame) for slide in slides]
         if v != False
     ]
+    logger.info(f"{slides_and_content = }")
+    if len(slides_and_content) == 0:
+        return []
     slides_and_content = resize_slides(slides_and_content)
 
     assert all(type(slide) == Slide for slide in slides_and_content)

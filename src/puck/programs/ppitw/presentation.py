@@ -49,6 +49,7 @@ class PresView:
         self.canvases[idx].config(width=width, height=height)  # type: ignore
 
     def set_slide(self, slide: Slide) -> tuple[int, int]:
+        logger.info(slide)
         assert slide.slide_content_tk is not None
         idx = self._create_canvas(
             slide.slide_content_tk.width(),

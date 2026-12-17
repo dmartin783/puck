@@ -52,14 +52,16 @@ def remove_slide(main_thread: Proxy, id: int, idx: int):
     main_thread.tell.remove_slide(id, idx)
 
 
-def draw_overlay(main_thread: Proxy, img: tkinter.PhotoImage) -> int:
+def draw_overlay(main_thread: Proxy, slide: Slide) -> int:
     print("DRAWING OVERLAY!! \n\n\n\n\n")
     # print(f"{slide.area_camera}")
     # print(f"{slide.unscaled_content}")
 
+    assert slide.slide_content is not None
+
     return main_thread.ask.create_image(
         0,
         0,
-        image=img,
+        image=slide.slide_content_tk,
         anchor=tkinter.NW,
     )
