@@ -3,6 +3,7 @@ import logging
 
 import chorus
 import cv2 as cv
+import numpy as np
 from cv2.typing import MatLike
 from numpy import outer
 from PIL import Image, ImageOps, ImageTk
@@ -240,11 +241,17 @@ def run(spatial: chorus.Proxy, main_thread):
 
     active_image_ids: dict[int, tuple[int, int]] = {}
 
+    active_slide_area_numpy = np.float32([active_slide_area.unwrap()])
+    active_slide_area_trans_cv = cv.perspectiveTransform(
+        active_slide_area_numpy, homography_matrix
+    )
+    active_slide_area_trans = Polygon.from_array(active_slide_area_trans_cv[0])
+
     # Handle messages
     while True:
         logger.info("Drawing Active Area")
         if active_id is None:
-            active_id = create_polygon(main_thread, active_slide_area)
+            active_id = create_polygon(main_thread, active_slide_area_trans)
 
         logger.info(f"{registered_image_paths = }")
         logger.info("Detecting slides")
