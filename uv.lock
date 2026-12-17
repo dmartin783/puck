@@ -82,20 +82,11 @@ wheels = [
 [[package]]
 name = "chorus-actors"
 version = "0.1.4"
-source = { editable = "../../chorus" }
-
-[package.metadata]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "matplotlib", specifier = ">=3.11.2" },
-    { name = "mypy", specifier = ">=2.4.0" },
-    { name = "pytest", specifier = ">=9.1.1" },
-    { name = "ruff", specifier = ">=0.15.21" },
-    { name = "shibuya", specifier = ">=2026.7.12" },
-    { name = "sphinxcontrib-mermaid", specifier = ">=2.1.1" },
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/41/aa/e0b77312929fa529c515b6f63b667cc4c620598f05c499bc96ea1437a140/chorus_actors-0.1.4.tar.gz", hash = "sha256:a5bdcf83268ad5a6c492809214519284ce1060f225608a00b8f6ba7cb41bf9de", size = 10284, upload-time = "2026-11-11T18:52:37.144Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/31/20/abebff6d4684020c44c906008e8e6f58e4e36af1da6ac20062fcdb95cb0d/chorus_actors-0.1.4-py3-none-any.whl", hash = "sha256:ddd0bbd0b5c784bcafff109bdee9ce8a9c4254f9897ac4f4b3643683335e1cc6", size = 13899, upload-time = "2026-11-11T18:52:36.256Z" },
 ]
-docs = [{ name = "sphinx", specifier = ">=9.1.0" }]
 
 [[package]]
 name = "colorama"
@@ -649,7 +640,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "chorus-actors", editable = "../../chorus" },
+    { name = "chorus-actors" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "opencv-python", specifier = ">=5.0.0.93" },
     { name = "pillow", specifier = ">=12.3.0" },
