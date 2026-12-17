@@ -213,5 +213,7 @@ def ordered_rectangle(
     # cheatsy-doodle-method
     new_order = [list(rectangle).index(i) for i in ordered]
     # Double check we haven't assigned the same point multiple times
+    # WARN :: Very naughty
+    print(ordered, set(ordered))
     assert len(set(ordered)) == 4
     return Polygon(ordered), new_order

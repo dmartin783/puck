@@ -3,6 +3,7 @@ import logging
 
 import chorus
 import cv2 as cv
+import numpy as np
 from cv2.typing import MatLike
 from PIL import Image, ImageOps
 
@@ -17,7 +18,7 @@ from ...spatial.api import (
     update_image,
     update_slide,
 )
-from .slide_detection import detect_active_area_tags, get_slides
+from .slide_detection import detect_active_area_tags, get_slides, transform_shape
 
 logger = logging.getLogger(__name__)
 
@@ -236,12 +237,23 @@ def run(spatial: chorus.Proxy, main_thread):
 
     active_image_ids: dict[int, tuple[int, int]] = {}
 
+    active_slide_area_numpy = np.float32([active_slide_area.unwrap()])
+    active_slide_area_trans_cv = cv.perspectiveTransform(
+        active_slide_area_numpy, homography_matrix
+    )
+    logger.info(active_slide_area)
+    logger.info(active_slide_area_numpy)
+    logger.info(active_slide_area_trans_cv)
+    active_slide_area_trans = Polygon.from_array(active_slide_area_trans_cv[0])
+    logger.info(active_slide_area_trans)
+
     # Handle messages
     while True:
         logger.info("Drawing Active Area")
         if active_id is None:
-            active_id = create_polygon(main_thread, active_slide_area)
+            active_id = create_polygon(main_thread, active_slide_area_trans)
 
+        exit()
         logger.info(f"{registered_image_paths = }")
         logger.info("Detecting slides")
 

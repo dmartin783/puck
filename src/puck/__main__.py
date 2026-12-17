@@ -87,13 +87,15 @@ def update(
     frame_getter.frame = frame.copy()
 
     # Recognise and execute papers
-    paper_records = [
-        PaperRecord(program_encoding, ordered_shape_list)
-        for ordered_shape_list, program_encoding in process_frame(
-            frame, homography_matrix
-        )
-        if program_encoding
-    ]
+    # paper_records = [
+    #    PaperRecord(program_encoding, ordered_shape_list)
+    #    for ordered_shape_list, program_encoding in process_frame(
+    #        frame, homography_matrix
+    #    )
+    #    if program_encoding
+    # ]
+    # TODO :: EVIL
+    paper_records = [PaperRecord(3, None)]
 
     spatial_model.tell.update(paper_records)
 

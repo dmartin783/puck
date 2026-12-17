@@ -59,20 +59,48 @@ def camera_setup(
     logger.info(f"{tags}\n{ids}")
     ids = list(ids)
     # Tags in order from id 0 -> id 3 clockwise
-    ordered_tags = [tags[ids.index(id)] for id in ids]
-    logger.info(f"{ordered_tags = }")
+    t_dict = [(id, tag) for id, tag in zip(ids, tags)]
+
+    ordered_tags = [tag for _id, tag in sorted(t_dict, key=lambda v: v[0])]
+
+    logger.info(ordered_tags)
+
     projector_corners = [average_pt(Polygon.from_array(tag[0])) for tag in ordered_tags]
+
     logger.info(f"{projector_corners = }")
     # INFO :: I now have a clockwise list of the corners of the projectable space in *camera space* coordinates.
     # These should map to (0, 0), (1920, 0), (1920, 1080), (0, 1080)
     # Or whatever the width/height of the projector is.
-    cv_projector_corners = np.float32([[p.x, p.y] for p in projector_corners])
+    cv_projector_corners: NDArray = np.float32(
+        [[[p.x, p.y] for p in projector_corners]]
+    )
     logger.info(f"{cv_projector_corners}")
     trans = cv.getPerspectiveTransform(
         cv_projector_corners,
         np.float32([[0, 0], [1920, 0], [1920, 1080], [0, 1080]]),
     )
     logger.info(trans)
+    top_left = cv_projector_corners[0][0]
+    bottom_left = cv_projector_corners[0][3]
+    top_right = cv_projector_corners[0][1]
+    bottom_right = cv_projector_corners[0][2]
+
+    logger.info(f"{top_left} {bottom_left} {top_right} {bottom_right}")
+
+    testptinside = np.array([[[top_left[0] + 10, top_left[1] + 10, 0]]])
+    p_in = Point.from_numpy(testptinside[0][0][0:2])
+    testptoutside = np.array([[[10, 10, 0]]])
+    logger.info(testptinside)
+    logger.info(Polygon(projector_corners).is_point_in(p_in))
+    test_pt_in_trans = cv.transform(testptinside, trans)
+    logger.info(test_pt_in_trans)
+    test_pt_out_trans = cv.transform(testptoutside, trans)
+    p_out = Point.from_numpy(testptoutside[0][0][0:2])
+    logger.info(test_pt_out_trans)
+    logger.info(Polygon(projector_corners).is_point_in(p_out))
+    logger.info(cv_projector_corners)
+    projector_total = cv.perspectiveTransform(cv_projector_corners, trans)
+    logger.info(projector_total)
 
     camera_perspective_window_setup(CAMERA_PERSPECTIVE_WINDOW_NAME)
     try:
@@ -119,12 +147,13 @@ def detect_paper_tags(
     """
     april_tag_detector = cv.aruco.ArucoDetector(dictionary=DICT)
     tags, ids, _ = april_tag_detector.detectMarkers(frame)
-    tags = [tag for id, tag in zip(ids, tags) if id <= 4]
-    ids = [id for id in ids if id <= 4]
     if ids is None:
         return []
     else:
         # Check for invalid/bad ids
+        tags = [tag for id, tag in zip(ids, tags) if id <= 4]
+        ids = [id for id in ids if id <= 4]
+        logger.info(ids)
         bad_indices = [i for i in range(len(ids)) if ids[i] > APRIL_LIMIT]
         if len(bad_indices) > 0:
             # Save problematic frame
@@ -135,6 +164,7 @@ def detect_paper_tags(
 
         # Assemble required data in lists, filtering out any bad IDs
         ids_list = [int(ids[i]) for i in range(len(ids)) if i not in bad_indices]
+        logger.info(ids_list)
         tag_shapes: list[Polygon] = [
             Polygon.from_array(tags[i][0])
             for i in range(len(tags))
@@ -143,7 +173,6 @@ def detect_paper_tags(
         transformed_tag_shapes = [
             transform_shape(shape, homography_matrix) for shape in tag_shapes
         ]
-
         assert len(ids_list) == len(transformed_tag_shapes)
 
         if len(ids_list) == 4:
@@ -155,9 +184,14 @@ def detect_paper_tags(
                 average_to_shape.update({avg: shape})
             averaged_paper = Polygon(average_paper_list)
 
-            ordered_averaged_paper, indices = ordered_rectangle(
-                averaged_paper, averaged_paper[0]
-            )
+            logger.info(averaged_paper)
+
+            try:
+                ordered_averaged_paper, indices = ordered_rectangle(
+                    averaged_paper, averaged_paper[0]
+                )
+            except AssertionError:
+                return []
 
             average_point_list = [
                 Point(x, y) for (x, y) in ordered_averaged_paper.unwrap()
